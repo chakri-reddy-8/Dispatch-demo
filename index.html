@@ -1,0 +1,3703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Dispatch — quick planner</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+<style>
+  :root{
+    --bg: #14161c;
+    --surface: #1b1e26;
+    --surface-2: #21252f;
+    --border: #2a2e38;
+    --text: #eef0f4;
+    --muted: #8b909c;
+    --amber: #e8a33d;
+    --amber-dim: #4a3a20;
+    --teal: #4fb0a5;
+    --teal-dim: #1e3936;
+    --red: #d9695f;
+    --red-dim: #3a2321;
+    --radius: 14px;
+    --font-display: 'Space Grotesk', system-ui, sans-serif;
+    --font-body: 'Inter', system-ui, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  }
+  *{ box-sizing: border-box; }
+  html,body{ height:100%; }
+  body{
+    margin:0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    display:flex;
+    flex-direction:column;
+    min-height:100vh;
+  }
+  a{ color: inherit; }
+  button{ font-family: inherit; }
+
+  /* ---------- header ---------- */
+  header.app-head{
+    padding: 18px 20px 14px;
+    border-bottom: 1px solid var(--border);
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+  }
+  .brand{
+    display:flex;
+    align-items:baseline;
+    gap:10px;
+  }
+  .brand .mark{
+    font-family: var(--font-display);
+    font-weight:700;
+    font-size: 20px;
+    letter-spacing: -0.02em;
+  }
+  .brand .mark .dot{ color: var(--amber); }
+  .brand .sub{
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+  }
+  #bellBtn{
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    width:38px; height:38px;
+    border-radius: 10px;
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer;
+    position:relative;
+    flex-shrink:0;
+  }
+  #bellBtn svg{ width:18px; height:18px; }
+  #bellBtn.on{ border-color: var(--amber); color: var(--amber); }
+  #bellDot{
+    position:absolute; top:6px; right:6px;
+    width:8px; height:8px; border-radius:50%;
+    background: var(--red);
+    display:none;
+  }
+  #bellDot.show{ display:block; }
+
+  /* ---------- tabs (desktop top / mobile bottom) ---------- */
+  nav.tabs{
+    display:flex;
+    gap:4px;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+  }
+  nav.tabs button{
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-family: var(--font-display);
+    font-weight:600;
+    font-size: 14px;
+    padding: 8px 14px;
+    border-radius: 9px;
+    cursor:pointer;
+    letter-spacing: -0.01em;
+  }
+  nav.tabs button.active{
+    color: var(--bg);
+    background: var(--amber);
+  }
+
+  main{
+    flex:1;
+    width:100%;
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 20px 16px 90px;
+  }
+  .view{ display:none; }
+  .view.active{ display:block; }
+
+  /* ---------- add view ---------- */
+  .composer{
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+  }
+  .composer label.field-label{
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    display:block;
+    margin-bottom: 8px;
+  }
+  #quickInput{
+    width:100%;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 16px;
+    padding: 14px 14px;
+    border-radius: 10px;
+    resize: none;
+    min-height: 56px;
+    line-height: 1.4;
+  }
+  #quickInput:focus{ outline: none; border-color: var(--amber); }
+  .cursor-hint{
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 8px;
+  }
+  .field-label-row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    margin-bottom: 8px;
+  }
+  .info-btn{
+    position:relative;
+    width:18px;
+    height:18px;
+    flex-shrink:0;
+    border-radius:50%;
+    border:1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-style: italic;
+    font-size:11px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    cursor:pointer;
+    padding:0;
+  }
+  .info-btn:hover, .info-btn.show{ border-color: var(--amber); color: var(--amber); }
+  .info-tooltip{
+    display:none;
+    position:absolute;
+    top: 24px;
+    right: 0;
+    width: 260px;
+    max-width: calc(100vw - 48px);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 12px;
+    font-style: normal;
+    font-weight: 400;
+    text-align: left;
+    color: var(--muted);
+    line-height: 1.5;
+    z-index: 30;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+    cursor: default;
+  }
+  .info-btn:hover .info-tooltip, .info-btn.show .info-tooltip{ display:block; }
+  .info-tooltip .it-title{
+    font-family: var(--font-mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text);
+    margin: 10px 0 4px;
+  }
+  .info-tooltip .it-title:first-child{ margin-top:0; }
+  .info-tooltip ul{ margin:0; padding-left: 16px; }
+  .info-tooltip li{ margin-bottom: 4px; }
+  .info-tooltip code{
+    font-family: var(--font-mono);
+    color: var(--text);
+    background: var(--surface);
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 11px;
+  }
+  .preview{
+    margin-top: 14px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    border: 1px dashed var(--border);
+    font-size: 14px;
+    display:none;
+  }
+  .preview.show{ display:block; }
+  .preview .row{ display:flex; align-items:center; gap:8px; margin-bottom: 6px; flex-wrap: wrap; }
+  .preview .row:last-child{ margin-bottom:0; }
+  .chip{
+    font-family: var(--font-mono);
+    font-size: 12px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    cursor:pointer;
+    background: transparent;
+  }
+  .chip.type-task.active{ background: var(--amber-dim); border-color: var(--amber); color: var(--amber); }
+  .chip.type-event.active{ background: var(--teal-dim); border-color: var(--teal); color: var(--teal); }
+  .chip.sel{ background: var(--surface); }
+  .preview .title-echo{ font-weight:600; }
+  .preview .date-echo{ font-family: var(--font-mono); color: var(--amber); font-size: 13px; }
+  select#reminderSelect, select#projectSelect{
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    padding: 5px 8px;
+    border-radius: 8px;
+  }
+  .auto-detect-hint{
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--amber);
+  }
+  .add-btn{
+    margin-top: 14px;
+    width:100%;
+    background: var(--amber);
+    color: #1a1200;
+    border: none;
+    font-family: var(--font-display);
+    font-weight:700;
+    font-size: 15px;
+    padding: 13px;
+    border-radius: 10px;
+    cursor:pointer;
+  }
+  .add-btn:disabled{ opacity:0.4; cursor:not-allowed; }
+
+  .examples{
+    margin-top: 18px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .examples .ex-title{
+    font-family: var(--font-mono);
+    font-size: 11px;
+    text-transform:uppercase;
+    letter-spacing:0.05em;
+    margin-bottom:8px;
+  }
+  .examples ul{ margin:0; padding-left: 18px; }
+  .examples li{ margin-bottom: 4px; }
+  .examples code{
+    font-family: var(--font-mono);
+    color: var(--text);
+    background: var(--surface);
+    padding: 1px 6px;
+    border-radius: 5px;
+  }
+
+  .notif-banner{
+    margin-top: 14px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    font-size: 13px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap: 10px;
+  }
+  .notif-banner button{
+    background: var(--amber);
+    color:#1a1200;
+    border:none;
+    font-weight:600;
+    font-size:12px;
+    padding: 7px 12px;
+    border-radius: 8px;
+    cursor:pointer;
+    font-family: var(--font-body);
+    white-space: nowrap;
+  }
+
+  .projects-manager{
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+  .project-chips{
+    display:flex;
+    flex-wrap:wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .project-chip{
+    display:flex;
+    align-items:center;
+    gap: 6px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    padding: 5px 8px 5px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .project-chip .proj-dot{ width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+  .project-chip .proj-del{
+    background: transparent;
+    border:none;
+    color: var(--muted);
+    cursor:pointer;
+    font-size: 13px;
+    line-height:1;
+    padding: 0 2px;
+  }
+  .project-chip .proj-del:hover{ color: var(--red); }
+  .add-project-btn{
+    background: var(--surface-2);
+    border: 1px dashed var(--border);
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    cursor:pointer;
+  }
+
+  /* ---------- calendar view ---------- */
+  .cal-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    margin-bottom: 14px;
+  }
+  .cal-head h2{
+    font-family: var(--font-display);
+    font-size: 19px;
+    margin:0;
+    letter-spacing: -0.01em;
+  }
+  .cal-nav button{
+    background: var(--surface);
+    border:1px solid var(--border);
+    color: var(--text);
+    border-radius:8px;
+    cursor:pointer;
+    font-size:16px;
+  }
+  .cal-nav #calPrev, .cal-nav #calNext{
+    width:32px; height:32px;
+    flex-shrink:0;
+  }
+  .cal-nav #calToday{
+    height:32px;
+    padding:0 14px;
+    font-size:12.5px;
+    font-family: var(--font-mono);
+    white-space:nowrap;
+  }
+  .cal-nav{ display:flex; align-items:center; gap:6px; }
+  .cal-grid{
+    display:grid;
+    grid-template-columns: 28px repeat(7, 1fr);
+    gap: 5px;
+  }
+  .cal-week-jump{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    color: var(--muted);
+    cursor:pointer;
+    border-radius:6px;
+    font-size:14px;
+  }
+  .cal-week-jump:hover{ background: var(--surface-2); color: var(--amber); }
+  .cal-dow{
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--muted);
+    text-align:center;
+    padding-bottom: 6px;
+    text-transform:uppercase;
+  }
+  .cal-cell{
+    aspect-ratio: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 5px 4px;
+    cursor:pointer;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:3px;
+    position:relative;
+  }
+  .cal-cell.empty{ background:transparent; border-color:transparent; cursor:default; }
+  .cal-cell .num{ font-size: 12px; font-family: var(--font-mono); color: var(--text); }
+  .cal-cell.today{ border-color: var(--amber); }
+  .cal-cell.today .num{ color: var(--amber); font-weight:700; }
+  .cal-cell.selected{ background: var(--surface-2); border-color: var(--amber); }
+  .cal-dots{ display:flex; gap:3px; flex-wrap:wrap; justify-content:center; }
+  .cal-dots .dd{ width:5px; height:5px; border-radius:50%; }
+  .dd.task{ background: var(--amber); }
+  .dd.event{ background: var(--teal); }
+
+  .agenda{ margin-top: 18px; }
+  .agenda-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .agenda h3{
+    font-family: var(--font-mono);
+    font-size: 12px;
+    text-transform:uppercase;
+    letter-spacing:0.05em;
+    color: var(--muted);
+    margin: 0;
+  }
+  .open-day-btn{
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--amber);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    cursor:pointer;
+    white-space:nowrap;
+  }
+
+  /* ---------- calendar view switch ---------- */
+  .cal-view-switch{ display:flex; gap:6px; margin-bottom: 16px; }
+  .cal-view-switch button{
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    padding: 7px 16px;
+    border-radius: 999px;
+    cursor:pointer;
+    text-transform:uppercase;
+    letter-spacing:0.03em;
+  }
+  .cal-view-switch button.active{ background: var(--amber); color:#1a1200; border-color: var(--amber); }
+
+  /* ---------- day / week time-grid ---------- */
+  .tg-wrap{
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--surface);
+  }
+  .tg-row{
+    display:grid;
+    grid-template-columns: 44px 1fr;
+    border-bottom: 1px solid var(--border);
+  }
+  .tg-spacer{ background: var(--surface); }
+  .tg-inner{ display:grid; }
+  #weekAllDay.tg-inner, #dayAllDay.tg-inner{ min-height: 4px; }
+  .tg-cell{
+    padding: 7px 4px;
+    text-align:center;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--muted);
+    border-left: 1px solid var(--border);
+  }
+  .tg-cell:first-child{ border-left:none; }
+  .tg-cell.today{ color: var(--amber); }
+  .tg-cell .dnum{
+    font-family: var(--font-display);
+    font-size: 15px;
+    color: var(--text);
+    margin-top: 2px;
+    font-weight:600;
+  }
+  .tg-cell.today .dnum{ color: var(--amber); }
+  .allday-cell{
+    border-left: 1px solid var(--border);
+    padding: 4px;
+    display:flex;
+    flex-direction:column;
+    gap: 3px;
+    min-height: 8px;
+  }
+  .allday-cell:first-child{ border-left:none; }
+  .allday-chip{
+    font-size: 10px;
+    font-family: var(--font-mono);
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: var(--amber-dim);
+    color: var(--amber);
+    cursor:pointer;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow: ellipsis;
+  }
+  .allday-chip.event{ background: var(--teal-dim); color: var(--teal); }
+  .allday-chip.completed{ opacity:0.4; text-decoration: line-through; }
+
+  .tg-body{
+    display:grid;
+    grid-template-columns: 44px 1fr;
+    max-height: 480px;
+    overflow-y: auto;
+    position:relative;
+  }
+  .tg-gutter{ position:relative; }
+  .hr-label{
+    height: 48px;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    color: var(--muted);
+    text-align:right;
+    padding-right: 6px;
+    box-sizing:border-box;
+    border-top: 1px solid var(--border);
+    transform: translateY(-6px);
+  }
+  .hr-label:first-child{ border-top:none; }
+  .tg-cols{ display:grid; position:relative; }
+  .tg-col{ border-left: 1px solid var(--border); position:relative; }
+  .tg-col:first-child{ border-left:none; }
+  .tg-hourline{ height:48px; border-top: 1px solid var(--border); box-sizing:border-box; }
+  .tg-hourline:first-child{ border-top:none; }
+  .tg-event-block{
+    position:absolute;
+    left:2px; right:2px;
+    border-radius: 6px;
+    padding: 3px 6px;
+    font-size: 10.5px;
+    line-height:1.3;
+    font-family: var(--font-body);
+    overflow:hidden;
+    cursor:pointer;
+    background: var(--teal-dim);
+    color: var(--teal);
+    border: 1px solid var(--teal);
+  }
+  .tg-event-block.task{ background: var(--amber-dim); color: var(--amber); border-color: var(--amber); }
+  .tg-event-block.completed{ opacity:0.4; text-decoration: line-through; }
+  .tg-now-line{
+    position:absolute;
+    left:0; right:0;
+    height:2px;
+    background: var(--red);
+    z-index: 5;
+  }
+  .tg-now-line::before{
+    content:'';
+    position:absolute;
+    left:-4px; top:-3px;
+    width:8px; height:8px;
+    border-radius:50%;
+    background: var(--red);
+  }
+
+  /* ---------- item cards (shared: agenda + tasks list) ---------- */
+  .week-progress-wrap{ margin-bottom: 18px; }
+  .week-progress-top{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    margin-bottom:7px;
+  }
+  .week-progress-label{
+    font-size: 13px;
+    color: var(--text);
+  }
+  .week-streak-badge{
+    display:inline-flex;
+    align-items:center;
+    gap:4px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--amber);
+    background: var(--amber-dim);
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+  .week-progress-bar{
+    height: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    overflow:hidden;
+  }
+  .week-progress-fill{
+    height:100%;
+    background: linear-gradient(90deg, var(--amber-dim), var(--amber));
+    border-radius: 999px;
+    transition: width 0.4s ease;
+    min-width: 3px;
+  }
+  .week-chart{
+    display:flex;
+    align-items:flex-end;
+    gap:8px;
+    height: 130px;
+    padding: 14px 10px 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin-bottom: 22px;
+  }
+  .week-chart-col{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:flex-end;
+    height:100%;
+    gap:6px;
+  }
+  .week-chart-count{
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--muted);
+    min-height:13px;
+  }
+  .week-chart-bar{
+    width:100%;
+    max-width:26px;
+    background: var(--amber-dim);
+    border-radius: 4px 4px 2px 2px;
+    min-height: 3px;
+    transition: height 0.4s ease;
+  }
+  .week-chart-col.today .week-chart-bar{ background: var(--amber); }
+  .week-chart-col.today .week-chart-count{ color: var(--amber); font-weight:700; }
+  .week-chart-day-label{
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--muted);
+  }
+  .week-chart-col.today .week-chart-day-label{ color: var(--text); font-weight:700; }
+  .week-range{
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .week-stats-grid{
+    display:grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 10px;
+    margin-bottom: 22px;
+  }
+  .week-stat-card{
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 12px;
+  }
+  .week-stat-card.stat-completed{ border-left-color: var(--teal); }
+  .week-stat-card.stat-remaining{ border-left-color: var(--amber); }
+  .week-stat-card.stat-overdue{ border-left-color: var(--red); }
+  .week-stat-card.stat-events{ border-left-color: var(--teal); }
+  .week-stat-value{
+    font-family: var(--font-display);
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .week-stat-card.wide .week-stat-value{ font-size: 16px; }
+  .week-stat-label{
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    text-transform:uppercase;
+    letter-spacing:0.05em;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+  .done-group-label{
+    font-family: var(--font-mono);
+    font-size: 11px;
+    text-transform:uppercase;
+    letter-spacing:0.06em;
+    color: var(--muted);
+    margin: 18px 0 8px;
+  }
+  .done-group-label:first-child{ margin-top:0; }
+  .done-group-list{
+    display:flex;
+    flex-direction:column;
+    gap:7px;
+  }
+  .done-row{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .done-row-main{ flex:1; min-width:0; }
+  .done-row-text{
+    font-size:13.5px;
+    text-decoration: line-through;
+    opacity:0.75;
+    word-break:break-word;
+  }
+  .done-row-meta{
+    display:flex;
+    align-items:center;
+    gap:7px;
+    margin-top:5px;
+    flex-wrap:nowrap;
+  }
+  .done-row-time{
+    font-family: var(--font-mono);
+    font-size:10.5px;
+    color: var(--muted);
+    white-space:nowrap;
+  }
+  .done-row-actions{
+    display:flex;
+    gap:2px;
+    flex-shrink:0;
+  }
+  .sortable-ghost{ opacity: 0.35; }
+  .sortable-chosen{ box-shadow: 0 4px 14px rgba(0,0,0,0.35); }
+  .sortable-drag{ cursor: grabbing; }
+  .priority-dot{
+    display:inline-block;
+    width:7px; height:7px;
+    border-radius:50%;
+    margin-right:6px;
+    vertical-align:middle;
+    position:relative;
+    top:-1px;
+  }
+  .priority-dot.priority-high{ background: var(--red); }
+  .priority-dot.priority-medium{ background: var(--amber); }
+  .priority-dot.priority-low{ background: var(--teal); }
+  .item-card{
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 12px 13px;
+    display:flex;
+    gap: 10px;
+    align-items:flex-start;
+    margin-bottom: 8px;
+  }
+  .item-card.overdue{ border-color: var(--red); }
+  .item-card.completed{ opacity: 0.45; }
+  .check{
+    width:20px; height:20px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    flex-shrink:0;
+    margin-top:1px;
+    cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    background: var(--surface-2);
+  }
+  .check.done{ background: var(--amber); border-color: var(--amber); }
+  .check svg{ width:12px; height:12px; display:none; }
+  .check.done svg{ display:block; }
+  .item-body{ flex:1; min-width:0; }
+  .item-title{
+    font-size: 14.5px;
+    font-weight: 500;
+    word-break: break-word;
+  }
+  .item-card.completed .item-title{ text-decoration: line-through; }
+  .item-meta{
+    display:flex; gap:8px; align-items:center; margin-top:4px; flex-wrap:nowrap;
+  }
+  .tag{
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    padding: 2px 6px;
+    border-radius: 999px;
+    text-transform:uppercase;
+    letter-spacing:0.03em;
+    flex-shrink:0;
+    white-space:nowrap;
+  }
+  .tag.task{ background: var(--amber-dim); color: var(--amber); }
+  .tag.event{ background: var(--teal-dim); color: var(--teal); }
+  .tag.project{
+    display:inline-flex;
+    align-items:center;
+    gap: 4px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    text-transform: none;
+    letter-spacing: 0;
+    min-width:0;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  .tag.project .proj-dot{ width:6px; height:6px; border-radius:50%; flex-shrink:0; }
+  .item-date{
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--muted);
+    white-space:nowrap;
+    flex-shrink:0;
+  }
+  .overdue .item-date{ color: var(--red); }
+  .item-actions{ display:flex; gap:6px; flex-shrink:0; }
+  .icon-btn{
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    cursor:pointer;
+    width:22px; height:22px;
+    display:flex; align-items:center; justify-content:center;
+    border-radius:7px;
+  }
+  .icon-btn:hover{ background: var(--surface-2); color: var(--text); }
+  .icon-btn svg{ width:15px; height:15px; }
+
+  .edit-panel{
+    margin-top:10px;
+    padding-top:10px;
+    border-top:1px dashed var(--border);
+    display:none;
+    flex-direction:column;
+    gap:8px;
+  }
+  .edit-panel.show{ display:flex; }
+  .edit-panel input[type=text], .edit-panel input[type=datetime-local]{
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 13px;
+    padding: 8px 9px;
+    border-radius: 8px;
+    width:100%;
+  }
+  .edit-panel select{
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    padding: 8px 9px;
+    border-radius: 8px;
+    width:100%;
+  }
+  .edit-panel .edit-row{ display:flex; gap:8px; }
+  .edit-panel .edit-row button{
+    flex:1;
+    border:none;
+    border-radius:8px;
+    padding: 8px;
+    font-size: 12.5px;
+    font-weight:600;
+    cursor:pointer;
+    font-family: var(--font-body);
+  }
+  .save-btn{ background: var(--amber); color:#1a1200; }
+  .cancel-btn{ background: var(--surface-2); color: var(--muted); }
+
+  .empty-state{
+    text-align:center;
+    padding: 40px 20px;
+    color: var(--muted);
+    font-size: 13.5px;
+  }
+  .empty-state .glyph{ font-size: 26px; margin-bottom: 10px; }
+
+  /* ---------- tasks view ---------- */
+  .task-search{
+    width:100%;
+    box-sizing:border-box;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 14px;
+    padding: 10px 13px;
+    border-radius: 10px;
+    margin-bottom: 12px;
+  }
+  .task-search:focus{ outline:none; border-color: var(--amber); }
+  .filters{
+    display:flex;
+    gap:6px;
+    margin-bottom: 14px;
+    overflow-x:auto;
+    padding-bottom: 2px;
+  }
+  .filters button{
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    padding: 7px 12px;
+    border-radius: 999px;
+    cursor:pointer;
+    white-space:nowrap;
+    text-transform:uppercase;
+    letter-spacing:0.03em;
+  }
+  .filters button.active{ background: var(--amber); color:#1a1200; border-color: var(--amber); }
+
+  /* ---------- projects board ---------- */
+  .proj-board-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .proj-board-head h2{
+    font-family: var(--font-display);
+    font-size: 19px;
+    margin:0;
+    letter-spacing: -0.01em;
+  }
+  .proj-board-carousel{
+    position: relative;
+  }
+  .board-arrow{
+    position:absolute;
+    top:50%;
+    transform: translateY(-50%);
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: rgba(20,22,28,0.55);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    border: 1px solid var(--border);
+    color: var(--text);
+    cursor:pointer;
+    font-size: 16px;
+    line-height:1;
+    font-family: var(--font-display);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    opacity: 0.55;
+    z-index: 5;
+    transition: opacity .15s ease, border-color .15s ease, color .15s ease;
+  }
+  .board-arrow:hover{ opacity: 1; border-color: var(--amber); color: var(--amber); }
+  .board-arrow:disabled{ opacity: 0; pointer-events:none; }
+  .board-arrow-left{ left: 6px; }
+  .board-arrow-right{ right: 6px; }
+  .proj-board-wrap{
+    overflow-x:auto;
+    padding-bottom: 8px;
+    width: 100%;
+    scroll-behavior: smooth;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .proj-board-wrap::-webkit-scrollbar{ display:none; }
+  .proj-board{
+    display:flex;
+    gap: 12px;
+  }
+  .proj-col{
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    flex-shrink:0;
+    display:flex;
+    flex-direction:column;
+  }
+  .proj-col-head{
+    padding: 12px 12px 10px;
+    border-bottom: 1px solid var(--border);
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .proj-col-head .proj-dot{ width:9px; height:9px; border-radius:50%; flex-shrink:0; }
+  .proj-col-head .proj-name{
+    font-family: var(--font-display);
+    font-weight:600;
+    font-size:14px;
+    flex:1;
+    min-width:0;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  .proj-col-head .proj-count{
+    font-family: var(--font-mono);
+    font-size:10.5px;
+    color:var(--muted);
+    background:var(--surface-2);
+    padding:2px 7px;
+    border-radius:999px;
+    flex-shrink:0;
+  }
+  .proj-col-body{
+    padding:10px;
+    min-height: 56px;
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+  }
+  .proj-col-body .empty-state{ padding: 14px 4px; font-size:12px; }
+  .proj-col-body .empty-state .glyph{ font-size:18px; margin-bottom:6px; }
+  .proj-add-zone{ margin-top:2px; cursor:pointer; flex-shrink:0; }
+  .proj-add-zone:hover{ color: var(--amber); }
+  .proj-row{
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 9px 10px;
+    cursor:grab;
+    position:relative;
+  }
+  .proj-row.completed{ opacity:0.45; }
+  .proj-row .pr-title{ font-size:13px; font-weight:500; word-break:break-word; padding-right:20px; }
+  .proj-row.completed .pr-title{ text-decoration:line-through; }
+  .proj-row .pr-meta{ display:flex; gap:6px; align-items:center; margin-top:5px; flex-wrap:nowrap; }
+  .proj-row .pr-date{ font-family:var(--font-mono); font-size:10.5px; color:var(--muted); white-space:nowrap; flex-shrink:0; }
+  .pr-delete{
+    position:absolute;
+    top:6px; right:6px;
+    width:18px; height:18px;
+    border-radius:50%;
+    background: var(--surface);
+    border:1px solid var(--border);
+    color: var(--muted);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:12px;
+    line-height:1;
+    cursor:pointer;
+    opacity:0;
+    transition: opacity 0.15s;
+    padding:0;
+  }
+  .proj-row:hover .pr-delete, .note-item:hover .pr-delete{ opacity:1; }
+  .pr-delete:hover{ background:var(--surface-2); color:var(--text); border-color:var(--muted); }
+  .proj-row.overdue{ border-color: var(--red); }
+
+  .notes-section{
+    margin-top: 24px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border);
+  }
+  .notes-projects-grid{
+    display:grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 14px;
+  }
+  .notes-general-wrap{
+    margin-top: 26px;
+  }
+  .notes-general-divider{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    text-transform:uppercase;
+    letter-spacing:0.08em;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+  .notes-general-divider::after{
+    content:'';
+    flex:1;
+    height:1px;
+    background: var(--border);
+  }
+  .notes-section .field-label{
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    display:flex;
+    align-items:center;
+    gap:6px;
+    margin-bottom: 8px;
+  }
+  .notes-section .field-label .proj-dot{ width:7px; height:7px; border-radius:50%; flex-shrink:0; }
+  .notes-block{
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+  }
+  .notes-add-row{
+    display:flex;
+    gap:6px;
+    margin-bottom:10px;
+  }
+  .notes-add-row input{
+    flex:1;
+    min-width:0;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 13.5px;
+    padding: 9px 11px;
+    border-radius: 8px;
+  }
+  .notes-add-row input:focus{ outline:none; border-color: var(--amber); }
+  .notes-list{ display:flex; flex-direction:column; gap:7px; }
+  .note-item{
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 9px 10px;
+    padding-right: 26px;
+    font-size:13px;
+    line-height:1.4;
+    cursor:grab;
+    word-break:break-word;
+    position:relative;
+  }
+  .note-item.completed{ opacity:0.45; text-decoration:line-through; }
+  .note-item .edit-panel{ text-decoration:none; }
+
+  /* ---------- toast ---------- */
+  #toastWrap{
+    position: fixed;
+    top: 14px;
+    left:50%;
+    transform: translateX(-50%);
+    z-index: 999;
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    width: min(92%, 400px);
+  }
+  .toast{
+    background: var(--surface-2);
+    border: 1px solid var(--amber);
+    color: var(--text);
+    padding: 12px 14px;
+    border-radius: 10px;
+    font-size: 13.5px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    animation: slidein 0.25s ease;
+  }
+  .toast.toast-undo{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:14px;
+  }
+  .toast-undo-btn{
+    background:none;
+    border:none;
+    color: var(--amber);
+    font-weight:700;
+    font-size:13px;
+    cursor:pointer;
+    flex-shrink:0;
+    padding:0;
+  }
+  .toast-undo-btn:hover{ text-decoration:underline; }
+  @keyframes slidein{ from{ opacity:0; transform: translateY(-8px);} to{opacity:1; transform:translateY(0);} }
+
+  @media (min-width: 640px){
+    nav.tabs.mobile-only{ display:none; }
+  }
+  @media (max-width: 639px){
+    nav.tabs.desktop-only{ display:none; }
+    nav.tabs.mobile-only{
+      position: fixed;
+      bottom:0; left:0; right:0;
+      background: var(--bg);
+      border-top: 1px solid var(--border);
+      border-bottom:none;
+      padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+      justify-content: space-around;
+      z-index: 50;
+    }
+    nav.tabs.mobile-only button{ flex:1; text-align:center; font-size:13px; }
+    main{ padding-bottom: 96px; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    .toast{ animation:none; }
+  }
+</style>
+</head>
+<body>
+
+<div id="loadingOverlay" style="position:fixed;inset:0;background:#14161c;color:#8b909c;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:12px;letter-spacing:0.05em;z-index:1000;">syncing…</div>
+
+<div id="modalOverlay" style="position:fixed;inset:0;background:rgba(0,0,0,0.55);display:none;align-items:center;justify-content:center;z-index:2000;padding:20px;">
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px;width:100%;max-width:320px;">
+    <div id="modalTitle" style="font-family:var(--font-display);font-weight:600;font-size:15px;margin-bottom:8px;color:var(--text);"></div>
+    <div id="modalMessage" style="font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:12px;"></div>
+    <input id="modalInput" type="text" style="width:100%;background:var(--surface-2);border:1px solid var(--border);color:var(--text);padding:10px 11px;border-radius:8px;font-family:var(--font-body);font-size:15px;margin-bottom:12px;box-sizing:border-box;">
+    <div style="display:flex;gap:8px;">
+      <button id="modalCancel" style="flex:1;background:var(--surface-2);color:var(--muted);border:none;padding:10px;border-radius:8px;font-weight:600;font-size:13px;cursor:pointer;font-family:var(--font-body);">Cancel</button>
+      <button id="modalConfirm" style="flex:1;background:var(--amber);color:#1a1200;border:none;padding:10px;border-radius:8px;font-weight:600;font-size:13px;cursor:pointer;font-family:var(--font-body);">OK</button>
+    </div>
+  </div>
+</div>
+
+<div id="dayPopupOverlay" style="position:fixed;inset:0;background:rgba(0,0,0,0.55);display:none;align-items:center;justify-content:center;z-index:2000;padding:20px;">
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px;width:100%;max-width:380px;max-height:80vh;overflow-y:auto;box-sizing:border-box;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:10px;">
+      <div id="dayPopupTitle" style="font-family:var(--font-display);font-weight:600;font-size:15px;color:var(--text);"></div>
+      <button id="dayPopupClose" style="background:var(--surface-2);color:var(--muted);border:none;border-radius:6px;width:26px;height:26px;flex-shrink:0;cursor:pointer;font-size:14px;line-height:1;">×</button>
+    </div>
+    <div id="dayPopupList"></div>
+    <button id="dayPopupFullDay" style="width:100%;margin-top:12px;background:var(--amber);color:#1a1200;border:none;padding:9px;border-radius:8px;font-weight:600;font-size:13px;cursor:pointer;font-family:var(--font-body);">Open full day view ›</button>
+  </div>
+</div>
+
+<header class="app-head">
+  <div class="brand">
+    <span class="mark">dispatch<span class="dot">.</span></span>
+    <span class="sub" id="headSub">planning desk</span>
+  </div>
+  <button id="bellBtn" title="Notifications">
+    <span id="bellDot"></span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+  </button>
+</header>
+
+<nav class="tabs desktop-only">
+  <button data-tab="add" class="active">Add</button>
+  <button data-tab="calendar">Calendar</button>
+  <button data-tab="tasks">Tasks</button>
+  <button data-tab="projects">Projects</button>
+  <button data-tab="done">Done</button>
+  <button data-tab="weekstats">This Week</button>
+</nav>
+
+<div id="toastWrap"></div>
+
+<main>
+
+  <!-- ADD VIEW -->
+  <section class="view active" id="view-add">
+    <div class="composer">
+      <div class="field-label-row">
+        <label class="field-label" style="margin-bottom:0;">What's on your plate</label>
+        <button class="info-btn" id="addInfoBtn" type="button" aria-label="How quick-add works">
+          i
+          <div class="info-tooltip">
+            <div class="it-title">Natural language</div>
+            Type naturally — today, tomorrow, weekdays, "next friday", "in 3 hours", "12/07", "july 12" and clock times are picked up automatically. Tasks with a date but no time default to 11am.
+            <div class="it-title">Try typing</div>
+            <ul>
+              <li><code>meeting today 10am</code> — timed event today</li>
+              <li><code>submit resume review by friday</code> — task due Friday</li>
+              <li><code>pay hosting bill</code> — task with no date</li>
+              <li><code>in 2 hours check the oven</code> — event 2 hours from now</li>
+            </ul>
+            <div class="it-title">Projects</div>
+            Mention a project name in your entry and it's tagged automatically — you can always change it below.
+          </div>
+        </button>
+      </div>
+      <textarea id="quickInput" placeholder="e.g. call the Monin syrup supplier tomorrow 4pm" rows="2"></textarea>
+
+      <div class="preview" id="previewBox">
+        <div class="row">
+          <button class="chip type-task" id="chipTask">Task</button>
+          <button class="chip type-event" id="chipEvent">Event</button>
+          <span class="date-echo" id="dateEcho"></span>
+        </div>
+        <div class="row">
+          <span class="title-echo" id="titleEcho"></span>
+        </div>
+        <div class="row">
+          <label class="field-label" style="margin:0; text-transform:none; letter-spacing:0;">Project</label>
+          <select id="projectSelect">
+            <option value="">No project</option>
+          </select>
+          <span class="auto-detect-hint" id="autoDetectHint"></span>
+        </div>
+        <div class="row" id="reminderRow" style="display:none;">
+          <label class="field-label" style="margin:0; text-transform:none; letter-spacing:0;">Remind me</label>
+          <select id="reminderSelect">
+            <option value="">No reminder</option>
+            <option value="0">At the time</option>
+            <option value="10">10 min before</option>
+            <option value="30">30 min before</option>
+            <option value="60">1 hour before</option>
+            <option value="1440">1 day before</option>
+          </select>
+        </div>
+      </div>
+
+      <button class="add-btn" id="addBtn" disabled>Add to dispatch</button>
+
+      <div class="notif-banner" id="notifBanner" style="display:none;">
+        <span>Turn on notifications so reminders reach you even when this tab isn't focused.</span>
+        <button id="enableNotifBtn">Enable</button>
+      </div>
+    </div>
+
+    <div class="projects-manager">
+      <div class="field-label-row">
+        <div class="ex-title" style="margin-bottom:0;">Projects</div>
+      </div>
+      <div class="project-chips" id="projectChips"></div>
+      <button id="addProjectBtn" class="add-project-btn">+ New project</button>
+    </div>
+  </section>
+
+  <!-- CALENDAR VIEW -->
+  <section class="view" id="view-calendar">
+    <div class="cal-head">
+      <h2 id="calLabel">Month</h2>
+      <div class="cal-nav">
+        <button id="calPrev">‹</button>
+        <button id="calToday">Today</button>
+        <button id="calNext">›</button>
+      </div>
+    </div>
+    <div class="cal-view-switch">
+      <button data-calview="day">Day</button>
+      <button data-calview="week">Week</button>
+      <button data-calview="month" class="active">Month</button>
+    </div>
+
+    <!-- MONTH PANEL -->
+    <div class="cal-panel" id="calPanelMonth">
+      <div class="cal-grid" id="calDow"></div>
+      <div class="cal-grid" id="calGrid" style="margin-top:5px;"></div>
+      <div class="agenda">
+        <div class="agenda-head">
+          <h3 id="agendaTitle">Today</h3>
+          <button id="openDayBtn" class="open-day-btn">Open day view ›</button>
+        </div>
+        <div id="agendaList"></div>
+      </div>
+    </div>
+
+    <!-- WEEK PANEL -->
+    <div class="cal-panel" id="calPanelWeek" style="display:none;">
+      <div class="tg-wrap">
+        <div class="tg-row" id="weekHeaderRow">
+          <div class="tg-spacer"></div>
+          <div class="tg-inner" id="weekHeader"></div>
+        </div>
+        <div class="tg-row" id="weekAllDayRow">
+          <div class="tg-spacer"></div>
+          <div class="tg-inner" id="weekAllDay"></div>
+        </div>
+        <div class="tg-body" id="weekBody">
+          <div class="tg-gutter" id="weekGutter"></div>
+          <div class="tg-cols" id="weekCols"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DAY PANEL -->
+    <div class="cal-panel" id="calPanelDay" style="display:none;">
+      <div class="tg-wrap">
+        <div class="tg-row" id="dayHeaderRow">
+          <div class="tg-spacer"></div>
+          <div class="tg-inner" id="dayHeader"></div>
+        </div>
+        <div class="tg-row" id="dayAllDayRow">
+          <div class="tg-spacer"></div>
+          <div class="tg-inner" id="dayAllDay"></div>
+        </div>
+        <div class="tg-body" id="dayBody">
+          <div class="tg-gutter" id="dayGutter"></div>
+          <div class="tg-cols" id="dayCols"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TASKS VIEW -->
+  <section class="view" id="view-tasks">
+    <input type="text" id="taskSearch" class="task-search" placeholder="Search tasks and events...">
+    <div class="filters" id="filterBar">
+      <button data-filter="all" class="active">All</button>
+      <button data-filter="upcoming">Upcoming</button>
+      <button data-filter="overdue">Overdue</button>
+      <button data-filter="tasks">Tasks only</button>
+      <button data-filter="events">Events only</button>
+      <button data-filter="done">Completed</button>
+    </div>
+    <div id="taskList"></div>
+  </section>
+
+  <!-- PROJECTS VIEW -->
+  <section class="view" id="view-projects">
+    <div class="proj-board-head">
+      <h2>Projects board</h2>
+      <button id="addProjectBtn2" class="add-project-btn">+ New project</button>
+    </div>
+    <div class="proj-board-carousel">
+      <button class="board-arrow board-arrow-left" id="boardArrowLeft" aria-label="Scroll projects left">‹</button>
+      <div class="proj-board-wrap" id="projBoardWrap">
+        <div class="proj-board" id="projBoard"></div>
+      </div>
+      <button class="board-arrow board-arrow-right" id="boardArrowRight" aria-label="Scroll projects right">›</button>
+    </div>
+
+    <div class="notes-section" id="notesSection"></div>
+  </section>
+
+  <!-- DONE / ARCHIVE VIEW -->
+  <section class="view" id="view-done">
+    <div class="proj-board-head">
+      <h2>Done</h2>
+      <button id="doneClearBtn" class="add-project-btn" style="display:none;">Clear all</button>
+    </div>
+    <div id="doneList"></div>
+  </section>
+
+  <!-- THIS WEEK STATS VIEW -->
+  <section class="view" id="view-weekstats">
+    <div class="proj-board-head">
+      <h2>This Week</h2>
+      <div id="weekRange" class="week-range"></div>
+    </div>
+
+    <div class="week-progress-wrap">
+      <div class="week-progress-top">
+        <span id="weekProgressLabel" class="week-progress-label"></span>
+        <span id="weekStreakBadge" class="week-streak-badge"></span>
+      </div>
+      <div class="week-progress-bar"><div id="weekProgressFill" class="week-progress-fill"></div></div>
+    </div>
+
+    <div id="weekStatsGrid" class="week-stats-grid"></div>
+
+    <label class="field-label">Completed by day</label>
+    <div id="weekChart" class="week-chart"></div>
+
+    <label class="field-label">Due this week</label>
+    <div id="weekStatsList"></div>
+  </section>
+
+</main>
+
+<nav class="tabs mobile-only">
+  <button data-tab="add" class="active">Add</button>
+  <button data-tab="calendar">Calendar</button>
+  <button data-tab="tasks">Tasks</button>
+  <button data-tab="projects">Projects</button>
+  <button data-tab="done">Done</button>
+  <button data-tab="weekstats">This Week</button>
+</nav>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------------- storage (Supabase-backed, syncs across any device/browser) ---------------- */
+  // Fill these in from your Supabase project's Settings -> API page
+  var SUPABASE_URL = 'https://bvivyglsdwawanlushdc.supabase.co';
+  var SUPABASE_ANON_KEY = 'sb_publishable_P8ZI3ChR2jFrFzoqv2e0KA_RcqBaC1H';
+  var supabaseClient = (SUPABASE_URL.indexOf('YOUR_') !== 0 && window.supabase)
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+    : null;
+
+  var items = [];
+  var syncTimer = null;
+
+  function scheduleSync(){
+    if(!supabaseClient){
+      toast('Supabase not configured yet — see the code comments');
+      return;
+    }
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(function(){
+      supabaseClient
+        .from('planner_state')
+        .update({ items: items, projects: projects, notes: notesList, updated_at: new Date().toISOString() })
+        .eq('id', 'demo')
+        .then(function(res){
+          if(res.error){ console.error('sync failed', res.error); toast('Sync failed: ' + res.error.message); }
+        });
+    }, 400);
+  }
+
+  function save(){ scheduleSync(); }
+
+  function uid(){
+    return 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+  }
+
+  /* click on a row = toggle complete; double-click = edit. Debounced so a
+     double-click doesn't also fire the single-click toggle twice. */
+  function attachClickBehaviors(el, onSingle, onDouble){
+    var timer = null;
+    el.addEventListener('click', function(e){
+      if(timer){
+        clearTimeout(timer);
+        timer = null;
+        onDouble(e);
+      } else {
+        timer = setTimeout(function(){
+          timer = null;
+          onSingle(e);
+        }, 320);
+      }
+    });
+  }
+
+  function startOfToday(){
+    var d = new Date();
+    d.setHours(0,0,0,0);
+    return d;
+  }
+  function isArchived(entry){
+    if(!entry.completed) return false;
+    if(entry.forceArchived) return true;
+    return !!entry.completedAt && new Date(entry.completedAt) < startOfToday();
+  }
+
+  /* Once something has been restored from Done, the next time it's completed
+     it skips the "stay visible until end of day" grace period and archives
+     immediately, since the person already showed they were done with it once. */
+  function markCompleted(entry){
+    entry.completed = true;
+    entry.completedAt = new Date().toISOString();
+    if(entry.wasRestored){ entry.forceArchived = true; }
+  }
+  function markIncomplete(entry){
+    entry.completed = false;
+    entry.completedAt = null;
+    entry.forceArchived = false;
+  }
+  function toggleCompleted(entry){
+    if(entry.completed){ markIncomplete(entry); } else { markCompleted(entry); }
+  }
+
+  /* ---------------- projects ---------------- */
+  var PROJECT_COLORS = ['#e8a33d','#4fb0a5','#d9695f','#7c93e8','#c77dd1','#5fc47a','#e0c94e','#e87dab'];
+  var projects = [];
+
+  function saveProjects(){ scheduleSync(); }
+
+  function projById(id){
+    return projects.filter(function(p){ return p.id === id; })[0] || null;
+  }
+
+  function createProject(name){
+    name = (name || '').trim();
+    if(!name) return null;
+    var existing = projects.filter(function(p){ return p.name.toLowerCase() === name.toLowerCase(); })[0];
+    if(existing) return existing;
+    var proj = {
+      id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2,7),
+      name: name,
+      color: PROJECT_COLORS[projects.length % PROJECT_COLORS.length]
+    };
+    projects.push(proj);
+    saveProjects();
+    renderProjectChips();
+    renderProjectSelect();
+    renderProjectBoard();
+    renderNotesSections();
+    return proj;
+  }
+
+  /* ---------------- custom modal (prompt()/confirm() are blocked in the artifact sandbox) ---------------- */
+  function showModal(opts){
+    return new Promise(function(resolve){
+      var overlay = document.getElementById('modalOverlay');
+      var titleEl = document.getElementById('modalTitle');
+      var messageEl = document.getElementById('modalMessage');
+      var input = document.getElementById('modalInput');
+      var cancelBtn = document.getElementById('modalCancel');
+      var confirmBtn = document.getElementById('modalConfirm');
+
+      titleEl.textContent = opts.title || '';
+      messageEl.textContent = opts.message || '';
+      messageEl.style.display = opts.message ? 'block' : 'none';
+      input.style.display = opts.showInput ? 'block' : 'none';
+      input.value = opts.inputValue || '';
+      input.placeholder = opts.inputPlaceholder || '';
+      confirmBtn.textContent = opts.confirmText || 'OK';
+
+      overlay.style.display = 'flex';
+      if(opts.showInput){ setTimeout(function(){ input.focus(); }, 30); }
+
+      function cleanup(result){
+        overlay.style.display = 'none';
+        cancelBtn.removeEventListener('click', onCancel);
+        confirmBtn.removeEventListener('click', onConfirm);
+        input.removeEventListener('keydown', onKey);
+        resolve(result);
+      }
+      function onCancel(){ cleanup(opts.showInput ? null : false); }
+      function onConfirm(){ cleanup(opts.showInput ? input.value : true); }
+      function onKey(e){ if(e.key === 'Enter') onConfirm(); }
+
+      cancelBtn.addEventListener('click', onCancel);
+      confirmBtn.addEventListener('click', onConfirm);
+      input.addEventListener('keydown', onKey);
+    });
+  }
+
+  function deleteProject(p){
+    showModal({
+      title: 'Delete project',
+      message: 'Delete project "' + p.name + '"? Its tasks and events stay, just unassigned.',
+      confirmText: 'Delete'
+    }).then(function(ok){
+      if(!ok) return;
+      var affectedItems = items.filter(function(it){ return it.projectId === p.id; });
+      var affectedNotes = notesList.filter(function(n){ return n.projectId === p.id; });
+
+      projects = projects.filter(function(x){ return x.id !== p.id; });
+      affectedItems.forEach(function(it){ it.projectId = null; });
+      affectedNotes.forEach(function(n){ n.projectId = null; });
+      saveNotesData();
+      saveProjects();
+      save();
+      renderProjectChips();
+      renderProjectSelect();
+      renderProjectBoard();
+      renderNotesSections();
+      renderAll();
+
+      toastWithUndo('Deleted project "' + p.name + '"', function(){
+        projects.push(p);
+        affectedItems.forEach(function(it){ it.projectId = p.id; });
+        affectedNotes.forEach(function(n){ n.projectId = p.id; });
+        saveNotesData();
+        saveProjects();
+        save();
+        renderProjectChips();
+        renderProjectSelect();
+        renderProjectBoard();
+        renderNotesSections();
+        renderAll();
+      });
+    });
+  }
+
+  var projectChipsEl = document.getElementById('projectChips');
+  function renderProjectChips(){
+    projectChipsEl.innerHTML = '';
+    if(!projects.length){
+      var hint = document.createElement('div');
+      hint.style.cssText = 'font-family:var(--font-mono);font-size:11.5px;color:var(--muted);';
+      hint.textContent = 'No projects yet — add one below.';
+      projectChipsEl.appendChild(hint);
+      return;
+    }
+    projects.forEach(function(p){
+      var chip = document.createElement('div');
+      chip.className = 'project-chip';
+      var dot = document.createElement('span');
+      dot.className = 'proj-dot';
+      dot.style.background = p.color;
+      var name = document.createElement('span');
+      name.textContent = p.name;
+      var del = document.createElement('button');
+      del.className = 'proj-del';
+      del.textContent = '×';
+      del.title = 'Delete project';
+      del.addEventListener('click', function(){ deleteProject(p); });
+      chip.appendChild(dot);
+      chip.appendChild(name);
+      chip.appendChild(del);
+      projectChipsEl.appendChild(chip);
+    });
+  }
+
+  function renderProjectSelect(){
+    var prev = projectSelect.value;
+    projectSelect.innerHTML = '<option value="">No project</option>';
+    projects.forEach(function(p){
+      var opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = p.name;
+      projectSelect.appendChild(opt);
+    });
+    if(projects.some(function(p){ return p.id === prev; })) projectSelect.value = prev;
+  }
+
+  function detectProjectMention(text){
+    if(!text) return null;
+    var lower = text.toLowerCase();
+    var found = null, foundLen = -1;
+    projects.forEach(function(p){
+      var name = p.name.toLowerCase();
+      if(name && lower.indexOf(name) !== -1 && name.length > foundLen){
+        found = p;
+        foundLen = name.length;
+      }
+    });
+    return found;
+  }
+
+  function addProjectPrompt(){
+    showModal({
+      title: 'New project',
+      showInput: true,
+      inputPlaceholder: 'Project name',
+      confirmText: 'Add'
+    }).then(function(name){
+      if(name && name.trim()){
+        createProject(name);
+        toast('Project added: ' + name.trim());
+      }
+    });
+  }
+  document.getElementById('addProjectBtn').addEventListener('click', addProjectPrompt);
+  document.getElementById('addProjectBtn2').addEventListener('click', addProjectPrompt);
+  document.getElementById('doneClearBtn').addEventListener('click', function(){ clearAllArchived(); });
+
+  /* ---------------- info tooltip (tap support for touch) ---------------- */
+  var addInfoBtn = document.getElementById('addInfoBtn');
+  addInfoBtn.addEventListener('click', function(e){
+    e.preventDefault();
+    e.stopPropagation();
+    addInfoBtn.classList.toggle('show');
+  });
+  document.addEventListener('click', function(){
+    addInfoBtn.classList.remove('show');
+  });
+
+  /* ---------------- per-project notes (individual items, like tasks) ---------------- */
+  var GENERAL_NOTES_KEY = '__general__';
+  var notesList = [];
+
+  function saveNotesData(){ scheduleSync(); }
+
+  function addNote(projectId, text){
+    text = (text || '').trim();
+    if(!text) return;
+    notesList.push({
+      id: 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2,7),
+      text: text,
+      projectId: projectId || null,
+      completed: false,
+      completedAt: null,
+      order: Date.now(),
+      createdAt: new Date().toISOString()
+    });
+    saveNotesData();
+    renderNotesSections();
+    renderDoneTab();
+  }
+
+  function toggleNoteComplete(n){
+    toggleCompleted(n);
+    saveNotesData();
+    renderNotesSections();
+    renderDoneTab();
+  }
+
+  function editNoteText(n, newText){
+    newText = (newText || '').trim();
+    if(!newText){ deleteNote(n); return; }
+    n.text = newText;
+    saveNotesData();
+    renderNotesSections();
+    renderDoneTab();
+  }
+
+  function deleteNote(n){
+    var idx = notesList.indexOf(n);
+    notesList = notesList.filter(function(x){ return x.id !== n.id; });
+    saveNotesData();
+    renderNotesSections();
+    renderDoneTab();
+    toastWithUndo('Deleted note', function(){
+      notesList.splice(idx < 0 || idx > notesList.length ? notesList.length : idx, 0, n);
+      saveNotesData();
+      renderNotesSections();
+      renderDoneTab();
+    });
+  }
+
+  function buildNoteRow(n){
+    var row = document.createElement('div');
+    row.className = 'note-item' + (n.completed ? ' completed' : '');
+    row.setAttribute('data-note-id', n.id);
+
+    var textSpan = document.createElement('span');
+    textSpan.textContent = n.text;
+    row.appendChild(textSpan);
+
+    var delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'pr-delete';
+    delBtn.title = 'Delete';
+    delBtn.textContent = '×';
+    delBtn.addEventListener('click', function(e){
+      e.stopPropagation();
+      deleteNote(n);
+    });
+    row.appendChild(delBtn);
+
+    attachClickBehaviors(row,
+      function(){ toggleNoteComplete(n); },
+      function(){
+        showModal({
+          title: 'Edit note',
+          showInput: true,
+          inputValue: n.text,
+          confirmText: 'Save'
+        }).then(function(val){
+          if(val === null) return;
+          editNoteText(n, val);
+        });
+      }
+    );
+    return row;
+  }
+
+  function buildNotesBlock(b){
+    var block = document.createElement('div');
+    block.className = 'notes-block';
+
+    var label = document.createElement('label');
+    label.className = 'field-label';
+    if(b.color){
+      var dot = document.createElement('span');
+      dot.className = 'proj-dot';
+      dot.style.background = b.color;
+      label.appendChild(dot);
+    }
+    label.appendChild(document.createTextNode(b.name + ' notes'));
+    block.appendChild(label);
+
+    var projKey = b.key === GENERAL_NOTES_KEY ? null : b.key;
+
+    var addRow = document.createElement('div');
+    addRow.className = 'notes-add-row';
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.placeholder = b.key === GENERAL_NOTES_KEY ? 'Add a general note... (press Enter)' : 'Add a note... (press Enter)';
+    addRow.appendChild(input);
+    block.appendChild(addRow);
+
+    function submitNote(){
+      addNote(projKey, input.value);
+      input.value = '';
+      input.focus();
+    }
+    input.addEventListener('keydown', function(e){ if(e.key === 'Enter') submitNote(); });
+
+    var list = document.createElement('div');
+    list.className = 'notes-list';
+    var notesForBlock = notesList.filter(function(n){
+      return (n.projectId || null) === projKey && !isArchived(n);
+    }).sort(function(a,b2){
+      if(a.completed !== b2.completed) return a.completed ? 1 : -1;
+      var aKey = (typeof a.order === 'number') ? a.order : new Date(a.createdAt).getTime();
+      var bKey = (typeof b2.order === 'number') ? b2.order : new Date(b2.createdAt).getTime();
+      return aKey - bKey;
+    });
+
+    if(!notesForBlock.length){
+      var empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.innerHTML = '<div class="glyph">—</div>No notes yet.';
+      list.appendChild(empty);
+    } else {
+      notesForBlock.forEach(function(n){ list.appendChild(buildNoteRow(n)); });
+    }
+    block.appendChild(list);
+
+    block.addEventListener('click', function(e){
+      if(e.target.closest && (e.target.closest('.note-item') || e.target.closest('.notes-add-row'))) return;
+      input.focus();
+      toast(b.key === GENERAL_NOTES_KEY ? 'Adding a general note' : ('Adding a note to ' + b.name));
+    });
+
+    return block;
+  }
+
+  function renderNotesSections(){
+    var wrap = document.getElementById('notesSection');
+    if(!wrap) return;
+    wrap.innerHTML = '';
+
+    var projectsGrid = document.createElement('div');
+    projectsGrid.className = 'notes-projects-grid';
+    projects.forEach(function(p){
+      projectsGrid.appendChild(buildNotesBlock({ key: p.id, name: p.name, color: p.color }));
+    });
+    wrap.appendChild(projectsGrid);
+
+    var generalWrap = document.createElement('div');
+    generalWrap.className = 'notes-general-wrap';
+    var divider = document.createElement('div');
+    divider.className = 'notes-general-divider';
+    divider.textContent = 'General';
+    generalWrap.appendChild(divider);
+    generalWrap.appendChild(buildNotesBlock({ key: GENERAL_NOTES_KEY, name: 'General', color: null }));
+    wrap.appendChild(generalWrap);
+
+    initNotesSortable();
+  }
+
+  function initNotesSortable(){
+    if(typeof Sortable === 'undefined') return;
+    document.querySelectorAll('.notes-list').forEach(function(list){
+      if(list._sortableInstance){ list._sortableInstance.destroy(); }
+      list._sortableInstance = Sortable.create(list, {
+        animation: 150,
+        delay: 150,
+        delayOnTouchOnly: true,
+        touchStartThreshold: 5,
+        filter: '.empty-state',
+        onEnd: function(){
+          var rows = list.querySelectorAll('.note-item');
+          rows.forEach(function(rowEl, idx){
+            var id = rowEl.getAttribute('data-note-id');
+            var n = notesList.find(function(x){ return x.id === id; });
+            if(n) n.order = idx;
+          });
+          saveNotesData();
+        }
+      });
+    });
+  }
+
+  /* ---------------- toast ---------------- */
+  function toast(msg){
+    var wrap = document.getElementById('toastWrap');
+    var el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = msg;
+    wrap.appendChild(el);
+    setTimeout(function(){
+      el.style.transition = 'opacity 0.3s ease';
+      el.style.opacity = '0';
+      setTimeout(function(){ el.remove(); }, 300);
+    }, 5000);
+  }
+
+  function toastWithUndo(msg, onUndo){
+    var wrap = document.getElementById('toastWrap');
+    var el = document.createElement('div');
+    el.className = 'toast toast-undo';
+    var text = document.createElement('span');
+    text.textContent = msg;
+    var undoBtn = document.createElement('button');
+    undoBtn.type = 'button';
+    undoBtn.className = 'toast-undo-btn';
+    undoBtn.textContent = 'Undo';
+    var dismissed = false;
+    function dismiss(){
+      if(dismissed) return;
+      dismissed = true;
+      el.style.transition = 'opacity 0.3s ease';
+      el.style.opacity = '0';
+      setTimeout(function(){ el.remove(); }, 300);
+    }
+    undoBtn.addEventListener('click', function(){
+      dismiss();
+      onUndo();
+    });
+    el.appendChild(text);
+    el.appendChild(undoBtn);
+    wrap.appendChild(el);
+    setTimeout(dismiss, 6000);
+  }
+
+  /* ---------------- tabs ---------------- */
+  var views = {
+    add: document.getElementById('view-add'),
+    calendar: document.getElementById('view-calendar'),
+    tasks: document.getElementById('view-tasks'),
+    projects: document.getElementById('view-projects'),
+    done: document.getElementById('view-done'),
+    weekstats: document.getElementById('view-weekstats')
+  };
+  function switchTab(name){
+    Object.keys(views).forEach(function(k){
+      views[k].classList.toggle('active', k === name);
+    });
+    document.querySelectorAll('nav.tabs button').forEach(function(b){
+      b.classList.toggle('active', b.getAttribute('data-tab') === name);
+    });
+    if(name === 'calendar') renderCalendar();
+    if(name === 'tasks') renderTasks();
+    if(name === 'projects') renderProjectBoard();
+  }
+  document.querySelectorAll('nav.tabs button[data-tab]').forEach(function(btn){
+    btn.addEventListener('click', function(){ switchTab(btn.getAttribute('data-tab')); });
+  });
+
+  /* ---------------- quick-add parsing ---------------- */
+  var quickInput = document.getElementById('quickInput');
+  var previewBox = document.getElementById('previewBox');
+  var titleEcho = document.getElementById('titleEcho');
+  var dateEcho = document.getElementById('dateEcho');
+  var chipTask = document.getElementById('chipTask');
+  var chipEvent = document.getElementById('chipEvent');
+  var reminderRow = document.getElementById('reminderRow');
+  var reminderSelect = document.getElementById('reminderSelect');
+  var addBtn = document.getElementById('addBtn');
+  var projectSelect = document.getElementById('projectSelect');
+  var autoDetectHint = document.getElementById('autoDetectHint');
+
+  var parsed = { title: '', date: null, hasTime: false, type: 'task' };
+  var userForcedType = null;
+  var projectManuallySet = false;
+  projectSelect.addEventListener('change', function(){ projectManuallySet = true; });
+
+  var MONTH_NAMES = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+  function monthIndex(m){ return MONTH_NAMES.indexOf(m.slice(0,3).toLowerCase()); }
+  var WEEKDAY_NAMES = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
+  var FILLER_RE = '(?:on|by|at|next|this|in|for)';
+
+  /*
+   * Lightweight, dependency-free natural-language date/time parser.
+   * Handles: today / tomorrow / day after tomorrow / yesterday,
+   * weekday names (with optional "next"), "in N minutes/hours/days/weeks",
+   * "month day[, year]" and "day month[, year]", ISO dates, and D/M[/Y] numeric dates,
+   * plus clock times in 12h (am/pm) and 24h form, "at N" style times.
+   */
+  function parseInput(text){
+    var original = text.trim();
+    if(!original){ return { title:'', date:null, hasTime:false, type:'task' }; }
+    var lower = original.toLowerCase();
+    var now = new Date();
+    var spans = [];
+    var dateObj = null;
+    var explicitInstant = null;
+
+    function addSpan(idx, len, extendBefore){
+      var s = idx, e = idx + len;
+      if(extendBefore){
+        var before = original.slice(0, s);
+        var m = before.match(new RegExp('(\\b' + FILLER_RE + '\\s+)$', 'i'));
+        if(m){ s -= m[0].length; }
+      }
+      spans.push([s, e]);
+    }
+
+    // 1. relative durations that produce a full instant: "in N minutes/hours"
+    var relMin = lower.match(/\bin\s+(\d+)\s*(minutes?|mins?)\b/);
+    var relHour = !relMin && lower.match(/\bin\s+(\d+)\s*(hours?|hrs?)\b/);
+    if(relMin){
+      explicitInstant = new Date(now.getTime() + parseInt(relMin[1],10) * 60000);
+      addSpan(relMin.index, relMin[0].length, true);
+    } else if(relHour){
+      explicitInstant = new Date(now.getTime() + parseInt(relHour[1],10) * 3600000);
+      addSpan(relHour.index, relHour[0].length, true);
+    }
+
+    // 2. relative day/week offsets
+    if(!explicitInstant){
+      var relDay = lower.match(/\bin\s+(\d+)\s*(days?)\b/);
+      var relWeek = !relDay && lower.match(/\bin\s+(\d+)\s*(weeks?)\b/);
+      if(relDay){
+        dateObj = new Date(now); dateObj.setHours(0,0,0,0);
+        dateObj.setDate(dateObj.getDate() + parseInt(relDay[1],10));
+        addSpan(relDay.index, relDay[0].length, true);
+      } else if(relWeek){
+        dateObj = new Date(now); dateObj.setHours(0,0,0,0);
+        dateObj.setDate(dateObj.getDate() + parseInt(relWeek[1],10) * 7);
+        addSpan(relWeek.index, relWeek[0].length, true);
+      }
+    }
+
+    // 3. day after tomorrow / tomorrow / today / yesterday
+    if(!explicitInstant && !dateObj){
+      var dat = lower.match(/\bday after tomorrow\b/);
+      if(dat){
+        dateObj = new Date(now); dateObj.setHours(0,0,0,0); dateObj.setDate(dateObj.getDate()+2);
+        addSpan(dat.index, dat[0].length, true);
+      } else {
+        var tom = lower.match(/\btomorrow\b/);
+        var tod = !tom && lower.match(/\btoday\b/);
+        var yes = !tom && !tod && lower.match(/\byesterday\b/);
+        if(tom){
+          dateObj = new Date(now); dateObj.setHours(0,0,0,0); dateObj.setDate(dateObj.getDate()+1);
+          addSpan(tom.index, tom[0].length, true);
+        } else if(tod){
+          dateObj = new Date(now); dateObj.setHours(0,0,0,0);
+          addSpan(tod.index, tod[0].length, true);
+        } else if(yes){
+          dateObj = new Date(now); dateObj.setHours(0,0,0,0); dateObj.setDate(dateObj.getDate()-1);
+          addSpan(yes.index, yes[0].length, true);
+        }
+      }
+    }
+
+    // 4. weekday names, with optional "next"
+    if(!explicitInstant && !dateObj){
+      var wdMatch = lower.match(/\b(next\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/);
+      if(wdMatch){
+        var targetDow = WEEKDAY_NAMES.indexOf(wdMatch[2]);
+        var hasNext = !!wdMatch[1];
+        var base = new Date(now); base.setHours(0,0,0,0);
+        var diff = (targetDow - base.getDay() + 7) % 7;
+        if(diff === 0 && hasNext) diff = 7;
+        base.setDate(base.getDate() + diff);
+        dateObj = base;
+        addSpan(wdMatch.index, wdMatch[0].length, true);
+      }
+    }
+
+    // 5. ISO date yyyy-mm-dd
+    if(!explicitInstant && !dateObj){
+      var iso = lower.match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/);
+      if(iso){
+        dateObj = new Date(parseInt(iso[1],10), parseInt(iso[2],10)-1, parseInt(iso[3],10));
+        addSpan(iso.index, iso[0].length, true);
+      }
+    }
+
+    // 6. "month day[, year]" e.g. "july 12" / "jul 12th 2026"
+    if(!explicitInstant && !dateObj){
+      var md = lower.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?\b/);
+      if(md){
+        var mi = monthIndex(md[1]);
+        var yr = md[3] ? parseInt(md[3],10) : now.getFullYear();
+        var cand = new Date(yr, mi, parseInt(md[2],10));
+        if(!md[3] && cand < new Date(now.getFullYear(), now.getMonth(), now.getDate())) cand.setFullYear(yr+1);
+        dateObj = cand;
+        addSpan(md.index, md[0].length, true);
+      }
+    }
+
+    // 7. "day month[, year]" e.g. "12 july" / "12th jul 2026"
+    if(!explicitInstant && !dateObj){
+      var dm = lower.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?:,?\s+(\d{4}))?\b/);
+      if(dm){
+        var mi2 = monthIndex(dm[2]);
+        var yr2 = dm[3] ? parseInt(dm[3],10) : now.getFullYear();
+        var cand2 = new Date(yr2, mi2, parseInt(dm[1],10));
+        if(!dm[3] && cand2 < new Date(now.getFullYear(), now.getMonth(), now.getDate())) cand2.setFullYear(yr2+1);
+        dateObj = cand2;
+        addSpan(dm.index, dm[0].length, true);
+      }
+    }
+
+    // 8. numeric D/M[/Y]
+    if(!explicitInstant && !dateObj){
+      var num = lower.match(/\b(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?\b/);
+      if(num){
+        var day = parseInt(num[1],10), mon = parseInt(num[2],10)-1;
+        if(day <= 31 && mon <= 11){
+          var yr3 = num[3] ? (num[3].length === 2 ? 2000+parseInt(num[3],10) : parseInt(num[3],10)) : now.getFullYear();
+          var cand3 = new Date(yr3, mon, day);
+          if(!num[3] && cand3 < new Date(now.getFullYear(), now.getMonth(), now.getDate())) cand3.setFullYear(yr3+1);
+          dateObj = cand3;
+          addSpan(num.index, num[0].length, true);
+        }
+      }
+    }
+
+    // ---- time parsing (independent of date match) ----
+    var hour = null, minute = 0, timeMatch = null;
+    var t1 = lower.match(/\b(\d{1,2}):(\d{2})\s*(am|pm)\b/);
+    var t2 = !t1 && lower.match(/\b(\d{1,2})\s*(am|pm)\b/);
+    var t3 = !t1 && !t2 && lower.match(/\bat\s+(\d{1,2}):(\d{2})\b/);
+    var t4 = !t1 && !t2 && !t3 && lower.match(/\bat\s+(\d{1,2})\b/);
+    var t5 = !t1 && !t2 && !t3 && !t4 && lower.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
+
+    if(t1){
+      hour = parseInt(t1[1],10); minute = parseInt(t1[2],10);
+      if(t1[3] === 'pm' && hour < 12) hour += 12;
+      if(t1[3] === 'am' && hour === 12) hour = 0;
+      timeMatch = t1;
+    } else if(t2){
+      hour = parseInt(t2[1],10); minute = 0;
+      if(t2[2] === 'pm' && hour < 12) hour += 12;
+      if(t2[2] === 'am' && hour === 12) hour = 0;
+      timeMatch = t2;
+    } else if(t3){
+      hour = parseInt(t3[1],10); minute = parseInt(t3[2],10);
+      timeMatch = t3;
+    } else if(t4){
+      hour = parseInt(t4[1],10); minute = 0;
+      if(hour >= 1 && hour <= 7) hour += 12; // ambiguous small hour -> assume afternoon/evening
+      timeMatch = t4;
+    } else if(t5){
+      hour = parseInt(t5[1],10); minute = parseInt(t5[2],10);
+      timeMatch = t5;
+    }
+    if(timeMatch){ addSpan(timeMatch.index, timeMatch[0].length, true); }
+
+    // ---- assemble final date/time ----
+    var finalDate = null, hasTime = false;
+    if(explicitInstant){
+      finalDate = explicitInstant;
+      hasTime = true;
+    } else if(dateObj){
+      if(hour !== null){
+        finalDate = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate(), hour, minute);
+        hasTime = true;
+      } else {
+        finalDate = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate(), 9, 0);
+        hasTime = false;
+      }
+    } else if(hour !== null){
+      var cand4 = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, minute);
+      if(cand4.getTime() <= now.getTime()) cand4.setDate(cand4.getDate()+1);
+      finalDate = cand4;
+      hasTime = true;
+    }
+
+    // ---- strip matched spans out of the title, longest index first ----
+    spans.sort(function(a,b){ return b[0]-a[0]; });
+    var titleChars = original;
+    spans.forEach(function(sp){
+      titleChars = titleChars.slice(0, sp[0]) + titleChars.slice(sp[1]);
+    });
+    var cleaned = titleChars.replace(/\s+/g,' ').trim();
+    var prevLen;
+    do{
+      prevLen = cleaned.length;
+      cleaned = cleaned.replace(new RegExp('^' + FILLER_RE + '\\b[\\s,:-]*', 'i'), '');
+      cleaned = cleaned.replace(new RegExp('[\\s,:-]*\\b' + FILLER_RE + '$', 'i'), '');
+      cleaned = cleaned.trim();
+    } while(cleaned.length !== prevLen && cleaned.length > 0);
+    if(!cleaned) cleaned = original;
+
+    var type = hasTime ? 'event' : 'task';
+    return { title: cleaned, date: finalDate, hasTime: hasTime, type: type };
+  }
+
+  function withDefaultTaskTime(p){
+    var d = p.date, hasTime = !!p.hasTime;
+    if(p.type === 'task' && d && !hasTime){
+      d = new Date(d);
+      d.setHours(11,0,0,0);
+      hasTime = true;
+    }
+    return { date: d, hasTime: hasTime };
+  }
+
+  function fmtDate(d, hasTime){
+    if(!d) return '';
+    var opts = { weekday:'short', month:'short', day:'numeric' };
+    var s = d.toLocaleDateString(undefined, opts);
+    if(hasTime){
+      s += ' · ' + d.toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' });
+    }
+    return s;
+  }
+
+  function updatePreview(){
+    var text = quickInput.value;
+    parsed = parseInput(text);
+    if(userForcedType) parsed.type = userForcedType;
+
+    if(!text.trim()){
+      previewBox.classList.remove('show');
+      addBtn.disabled = true;
+      return;
+    }
+    previewBox.classList.add('show');
+    addBtn.disabled = false;
+    titleEcho.textContent = parsed.title || '(untitled)';
+    var previewEffective = withDefaultTaskTime(parsed);
+    dateEcho.textContent = parsed.date ? fmtDate(previewEffective.date, previewEffective.hasTime) : 'No date detected';
+    chipTask.classList.toggle('active', parsed.type === 'task');
+    chipEvent.classList.toggle('active', parsed.type === 'event');
+    reminderRow.style.display = parsed.date ? 'flex' : 'none';
+
+    if(!projectManuallySet){
+      var autoP = detectProjectMention(text);
+      projectSelect.value = autoP ? autoP.id : '';
+      autoDetectHint.textContent = autoP ? ('auto-tagged: ' + autoP.name) : '';
+    } else {
+      autoDetectHint.textContent = '';
+    }
+  }
+
+  quickInput.addEventListener('input', updatePreview);
+  chipTask.addEventListener('click', function(){ userForcedType = 'task'; updatePreview(); });
+  chipEvent.addEventListener('click', function(){ userForcedType = 'event'; updatePreview(); });
+
+  addBtn.addEventListener('click', function(){
+    if(!parsed.title && !quickInput.value.trim()) return;
+    var offset = reminderSelect.value;
+    var effective = withDefaultTaskTime(parsed);
+    var item = {
+      id: uid(),
+      title: parsed.title || quickInput.value.trim(),
+      type: parsed.type,
+      date: effective.date ? effective.date.toISOString() : null,
+      hasTime: effective.hasTime,
+      reminderOffset: (effective.date && offset !== '') ? parseInt(offset,10) : null,
+      projectId: projectSelect.value || null,
+      notified: false,
+      completed: false,
+      order: Date.now(),
+      createdAt: new Date().toISOString()
+    };
+    items.push(item);
+    save();
+    toast('Added to dispatch: ' + item.title);
+    quickInput.value = '';
+    userForcedType = null;
+    projectManuallySet = false;
+    projectSelect.value = '';
+    autoDetectHint.textContent = '';
+    reminderSelect.value = '';
+    updatePreview();
+    checkReminders();
+    renderProjectBoard();
+  });
+
+  /* ---------------- notifications ---------------- */
+  var bellBtn = document.getElementById('bellBtn');
+  var bellDot = document.getElementById('bellDot');
+  var notifBanner = document.getElementById('notifBanner');
+  var enableNotifBtn = document.getElementById('enableNotifBtn');
+
+  function notifSupported(){ return 'Notification' in window; }
+
+  function refreshBell(){
+    if(!notifSupported()){ bellBtn.style.display='none'; return; }
+    if(Notification.permission === 'granted'){
+      bellBtn.classList.add('on');
+      notifBanner.style.display = 'none';
+    } else {
+      bellBtn.classList.remove('on');
+      notifBanner.style.display = 'flex';
+    }
+  }
+  function requestNotif(){
+    if(!notifSupported()) return;
+    Notification.requestPermission().then(function(){ refreshBell(); });
+  }
+  bellBtn.addEventListener('click', requestNotif);
+  enableNotifBtn.addEventListener('click', requestNotif);
+  refreshBell();
+
+  function fireNotification(item){
+    var body = item.type === 'event' ? 'Event reminder' : 'Task reminder';
+    if(item.date){
+      body += ' · ' + fmtDate(new Date(item.date), item.hasTime);
+    }
+    if(notifSupported() && Notification.permission === 'granted'){
+      try{
+        new Notification(item.title, { body: body, tag: item.id });
+      } catch(e){ toast(item.title + ' — ' + body); }
+    } else {
+      toast('Reminder: ' + item.title);
+    }
+    bellDot.classList.add('show');
+  }
+
+  function checkReminders(){
+    var now = Date.now();
+    var changed = false;
+    items.forEach(function(it){
+      if(it.completed || it.notified || !it.date || it.reminderOffset === null || it.reminderOffset === undefined) return;
+      var triggerTime = new Date(it.date).getTime() - it.reminderOffset * 60000;
+      if(now >= triggerTime && now < new Date(it.date).getTime() + 3600000){
+        fireNotification(it);
+        it.notified = true;
+        changed = true;
+      }
+    });
+    if(changed) save();
+  }
+  setInterval(checkReminders, 20000);
+  checkReminders();
+
+  bellDot.addEventListener('click', function(){ /* placeholder, cleared on tasks view */ });
+
+  /* ---------------- shared item rendering ---------------- */
+  function isOverdue(it){
+    if(it.completed || !it.date) return false;
+    var d = new Date(it.date).getTime();
+    return d < Date.now();
+  }
+
+  function snoozeItem(it){
+    if(!it.date) return;
+    var d = new Date(it.date);
+    d.setDate(d.getDate() + 1);
+    it.date = d.toISOString();
+    it.notified = false;
+    save();
+    renderAll();
+    renderProjectBoard();
+    toast('Snoozed to ' + fmtDate(d, it.hasTime));
+  }
+
+  function deleteItemWithUndo(it){
+    var idx = items.indexOf(it);
+    items = items.filter(function(x){ return x.id !== it.id; });
+    save();
+    renderAll();
+    renderProjectBoard();
+    toastWithUndo('Deleted "' + it.title + '"', function(){
+      items.splice(idx < 0 || idx > items.length ? items.length : idx, 0, it);
+      save();
+      renderAll();
+      renderProjectBoard();
+    });
+  }
+
+  /* ---------------- drag-to-reorder (works with mouse AND touch via Pointer Events) ---------------- */
+  function enableDragReorder(handle, row, onFinish){
+    var activePointerId = null;
+    var startY = 0;
+
+    function getRowRect(){ return row.getBoundingClientRect(); }
+
+    function onMove(e){
+      if(e.pointerId !== activePointerId) return;
+      e.preventDefault();
+      var dy = e.clientY - startY;
+      row.style.transform = 'translateY(' + dy + 'px)';
+
+      var prev = row.previousElementSibling;
+      var next = row.nextElementSibling;
+      var rowRect = getRowRect();
+      var rowCenterY = rowRect.top + rowRect.height / 2;
+
+      if(prev && !prev.classList.contains('empty-state') && !prev.classList.contains('proj-add-zone')){
+        var prevRect = prev.getBoundingClientRect();
+        if(rowCenterY < prevRect.top + prevRect.height / 2){
+          row.parentNode.insertBefore(row, prev);
+          startY -= prevRect.height;
+          row.style.transform = 'translateY(' + (e.clientY - startY) + 'px)';
+          return;
+        }
+      }
+      if(next && !next.classList.contains('empty-state') && !next.classList.contains('proj-add-zone')){
+        var nextRect = next.getBoundingClientRect();
+        if(rowCenterY > nextRect.top + nextRect.height / 2){
+          row.parentNode.insertBefore(row, next.nextElementSibling);
+          startY += nextRect.height;
+          row.style.transform = 'translateY(' + (e.clientY - startY) + 'px)';
+          return;
+        }
+      }
+    }
+
+    function onUp(e){
+      if(e.pointerId !== activePointerId) return;
+      activePointerId = null;
+      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerup', onUp);
+      document.removeEventListener('pointercancel', onUp);
+      row.classList.remove('dragging');
+      row.style.transform = '';
+      row.style.zIndex = '';
+      if(onFinish) onFinish();
+    }
+
+    handle.addEventListener('pointerdown', function(e){
+      e.preventDefault();
+      e.stopPropagation();
+      activePointerId = e.pointerId;
+      startY = e.clientY;
+      row.classList.add('dragging');
+      row.style.zIndex = '40';
+      document.addEventListener('pointermove', onMove);
+      document.addEventListener('pointerup', onUp);
+      document.addEventListener('pointercancel', onUp);
+    });
+  }
+
+  function buildEditPanel(it, afterSave){
+    var editPanel = document.createElement('div');
+    editPanel.className = 'edit-panel';
+    var titleInput = document.createElement('input');
+    titleInput.type = 'text';
+    titleInput.value = it.title;
+    var dateInput = document.createElement('input');
+    dateInput.type = 'datetime-local';
+    if(it.date){
+      var d = new Date(it.date);
+      var pad = function(n){ return String(n).padStart(2,'0'); };
+      dateInput.value = d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    }
+    var editProjectSelect = document.createElement('select');
+    var noProjOpt = document.createElement('option');
+    noProjOpt.value = '';
+    noProjOpt.textContent = 'No project';
+    editProjectSelect.appendChild(noProjOpt);
+    projects.forEach(function(p){
+      var o = document.createElement('option');
+      o.value = p.id;
+      o.textContent = p.name;
+      editProjectSelect.appendChild(o);
+    });
+    editProjectSelect.value = it.projectId || '';
+
+    var editPrioritySelect = document.createElement('select');
+    [['','No priority'],['low','Low priority'],['medium','Medium priority'],['high','High priority']].forEach(function(pair){
+      var o = document.createElement('option');
+      o.value = pair[0];
+      o.textContent = pair[1];
+      editPrioritySelect.appendChild(o);
+    });
+    editPrioritySelect.value = it.priority || '';
+
+    var editRow = document.createElement('div');
+    editRow.className = 'edit-row';
+    var saveBtn = document.createElement('button');
+    saveBtn.className = 'save-btn';
+    saveBtn.textContent = 'Save';
+    var cancelBtn = document.createElement('button');
+    cancelBtn.className = 'cancel-btn';
+    cancelBtn.textContent = 'Cancel';
+    editRow.appendChild(saveBtn);
+    editRow.appendChild(cancelBtn);
+    editPanel.appendChild(titleInput);
+    editPanel.appendChild(dateInput);
+    editPanel.appendChild(editProjectSelect);
+    editPanel.appendChild(editPrioritySelect);
+    editPanel.appendChild(editRow);
+
+    saveBtn.addEventListener('click', function(e){
+      e.stopPropagation();
+      it.title = titleInput.value.trim() || it.title;
+      if(dateInput.value){
+        it.date = new Date(dateInput.value).toISOString();
+        it.hasTime = true;
+        it.notified = false;
+      }
+      it.projectId = editProjectSelect.value || null;
+      it.priority = editPrioritySelect.value || null;
+      save();
+      editPanel.classList.remove('show');
+      if(afterSave) afterSave();
+    });
+    cancelBtn.addEventListener('click', function(e){
+      e.stopPropagation();
+      editPanel.classList.remove('show');
+    });
+    editPanel.addEventListener('click', function(e){ e.stopPropagation(); });
+    editPanel.addEventListener('dblclick', function(e){ e.stopPropagation(); });
+    return editPanel;
+  }
+
+  function buildItemCard(it){
+    var card = document.createElement('div');
+    card.className = 'item-card' + (isOverdue(it) ? ' overdue' : '') + (it.completed ? ' completed' : '');
+
+    var check = document.createElement('div');
+    check.className = 'check' + (it.completed ? ' done' : '');
+    check.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg>';
+    check.addEventListener('click', function(){
+      toggleCompleted(it);
+      save();
+      renderAll();
+    });
+
+    var body = document.createElement('div');
+    body.className = 'item-body';
+
+    var title = document.createElement('div');
+    title.className = 'item-title';
+    if(it.priority){
+      var priDot = document.createElement('span');
+      priDot.className = 'priority-dot priority-' + it.priority;
+      priDot.title = it.priority + ' priority';
+      title.appendChild(priDot);
+    }
+    title.appendChild(document.createTextNode(it.title));
+
+    var meta = document.createElement('div');
+    meta.className = 'item-meta';
+    var tag = document.createElement('span');
+    tag.className = 'tag ' + it.type;
+    tag.textContent = it.type;
+    meta.appendChild(tag);
+    if(it.projectId){
+      var proj = projById(it.projectId);
+      if(proj){
+        var ptag = document.createElement('span');
+        ptag.className = 'tag project';
+        var pdot = document.createElement('span');
+        pdot.className = 'proj-dot';
+        pdot.style.background = proj.color;
+        ptag.appendChild(pdot);
+        ptag.appendChild(document.createTextNode(proj.name));
+        meta.appendChild(ptag);
+      }
+    }
+    if(it.date){
+      var dateSpan = document.createElement('span');
+      dateSpan.className = 'item-date';
+      dateSpan.textContent = fmtDate(new Date(it.date), it.hasTime);
+      meta.appendChild(dateSpan);
+    }
+
+    body.appendChild(title);
+    body.appendChild(meta);
+
+    var editPanel = buildEditPanel(it, function(){
+      renderAll();
+      renderProjectBoard();
+    });
+    body.appendChild(editPanel);
+
+    body.addEventListener('dblclick', function(){ editPanel.classList.toggle('show'); });
+
+    var actions = document.createElement('div');
+    actions.className = 'item-actions';
+    if(isOverdue(it)){
+      var snoozeBtn = document.createElement('button');
+      snoozeBtn.className = 'icon-btn';
+      snoozeBtn.title = 'Snooze to tomorrow';
+      snoozeBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2"/><path d="M9 2h6"/></svg>';
+      snoozeBtn.addEventListener('click', function(){ snoozeItem(it); });
+      actions.appendChild(snoozeBtn);
+    }
+    var editBtn = document.createElement('button');
+    editBtn.className = 'icon-btn';
+    editBtn.title = 'Edit';
+    editBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+    editBtn.addEventListener('click', function(){ editPanel.classList.toggle('show'); });
+    var delBtn = document.createElement('button');
+    delBtn.className = 'icon-btn';
+    delBtn.title = 'Delete';
+    delBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
+    delBtn.addEventListener('click', function(){
+      deleteItemWithUndo(it);
+    });
+    actions.appendChild(editBtn);
+    actions.appendChild(delBtn);
+
+    card.appendChild(check);
+    card.appendChild(body);
+    card.appendChild(actions);
+    return card;
+  }
+
+  /* ---------------- calendar view ---------------- */
+  var ROW_H = 48;
+  var calViewMode = 'month'; // 'day' | 'week' | 'month'
+  var currentDate = new Date();  // anchor date for whichever view is active
+  var selectedDay = new Date();  // day highlighted/previewed in month view's agenda
+
+  var calLabel = document.getElementById('calLabel');
+  var calDow = document.getElementById('calDow');
+  var calGrid = document.getElementById('calGrid');
+  var agendaTitle = document.getElementById('agendaTitle');
+  var agendaList = document.getElementById('agendaList');
+
+  var DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+  function sameDay(a, b){
+    return a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate();
+  }
+
+  function itemsForDay(day){
+    return items.filter(function(it){
+      if(!it.date) return false;
+      return sameDay(new Date(it.date), day);
+    }).sort(function(a,b){ return new Date(a.date) - new Date(b.date); });
+  }
+
+  function getWeekDays(anchor){
+    var start = new Date(anchor);
+    start.setHours(0,0,0,0);
+    start.setDate(start.getDate() - start.getDay());
+    var arr = [];
+    for(var i=0;i<7;i++){
+      var d = new Date(start);
+      d.setDate(start.getDate()+i);
+      arr.push(d);
+    }
+    return arr;
+  }
+
+  function hourLabel(h){
+    if(h === 0) return '12 AM';
+    if(h < 12) return h + ' AM';
+    if(h === 12) return '12 PM';
+    return (h-12) + ' PM';
+  }
+
+  /* ---- dispatcher ---- */
+  function renderCalendar(){
+    updateCalLabel();
+    document.getElementById('calPanelMonth').style.display = calViewMode === 'month' ? '' : 'none';
+    document.getElementById('calPanelWeek').style.display = calViewMode === 'week' ? '' : 'none';
+    document.getElementById('calPanelDay').style.display = calViewMode === 'day' ? '' : 'none';
+
+    if(calViewMode === 'month') renderMonth();
+    else if(calViewMode === 'week') renderTimeGrid('week', getWeekDays(currentDate));
+    else renderTimeGrid('day', [new Date(currentDate)]);
+  }
+
+  function updateCalLabel(){
+    if(calViewMode === 'month'){
+      calLabel.textContent = currentDate.toLocaleDateString(undefined, { month:'long', year:'numeric' });
+    } else if(calViewMode === 'week'){
+      var days = getWeekDays(currentDate);
+      var first = days[0], last = days[6];
+      var sameMonth = first.getMonth() === last.getMonth();
+      var f1 = first.toLocaleDateString(undefined, { month:'short', day:'numeric' });
+      var f2 = last.toLocaleDateString(undefined, sameMonth ? { day:'numeric', year:'numeric' } : { month:'short', day:'numeric', year:'numeric' });
+      calLabel.textContent = f1 + ' – ' + f2;
+    } else {
+      calLabel.textContent = currentDate.toLocaleDateString(undefined, { weekday:'long', month:'short', day:'numeric' });
+    }
+  }
+
+  function goToDay(d){
+    currentDate = new Date(d);
+    calViewMode = 'day';
+    document.querySelectorAll('.cal-view-switch button').forEach(function(b){
+      b.classList.toggle('active', b.getAttribute('data-calview') === 'day');
+    });
+    renderCalendar();
+  }
+
+  function goToWeek(d){
+    currentDate = new Date(d);
+    calViewMode = 'week';
+    document.querySelectorAll('.cal-view-switch button').forEach(function(b){
+      b.classList.toggle('active', b.getAttribute('data-calview') === 'week');
+    });
+    renderCalendar();
+  }
+
+  /* ---- month panel ---- */
+  function renderMonth(){
+    calDow.innerHTML = '';
+    var dowSpacer = document.createElement('div');
+    calDow.appendChild(dowSpacer);
+    DOW.forEach(function(d){
+      var el = document.createElement('div');
+      el.className = 'cal-dow';
+      el.textContent = d;
+      calDow.appendChild(el);
+    });
+
+    calGrid.innerHTML = '';
+    var year = currentDate.getFullYear(), month = currentDate.getMonth();
+    var firstDow = new Date(year, month, 1).getDay();
+    var daysInMonth = new Date(year, month+1, 0).getDate();
+    var today = new Date();
+
+    var allCells = [];
+    for(var i=0;i<firstDow;i++){
+      allCells.push(null);
+    }
+    for(var day=1; day<=daysInMonth; day++){
+      allCells.push(new Date(year, month, day));
+    }
+    while(allCells.length % 7 !== 0){
+      allCells.push(null);
+    }
+
+    for(var row=0; row<allCells.length/7; row++){
+      var weekJump = document.createElement('div');
+      weekJump.className = 'cal-week-jump';
+      weekJump.title = 'Open week view';
+      weekJump.innerHTML = '›';
+      var rowAnchorDate = new Date(year, month, 1 - firstDow + row*7);
+      (function(anchor){
+        weekJump.addEventListener('click', function(){ goToWeek(anchor); });
+      })(rowAnchorDate);
+      calGrid.appendChild(weekJump);
+
+      for(var col=0; col<7; col++){
+        var thisDate = allCells[row*7 + col];
+        var cell = document.createElement('div');
+
+        if(!thisDate){
+          cell.className = 'cal-cell empty';
+          calGrid.appendChild(cell);
+          continue;
+        }
+
+        cell.className = 'cal-cell';
+        if(sameDay(thisDate, today)) cell.classList.add('today');
+        if(sameDay(thisDate, selectedDay)) cell.classList.add('selected');
+
+        var num = document.createElement('div');
+        num.className = 'num';
+        num.textContent = thisDate.getDate();
+        cell.appendChild(num);
+
+        var dayItems = itemsForDay(thisDate);
+        if(dayItems.length){
+          var dots = document.createElement('div');
+          dots.className = 'cal-dots';
+          dayItems.slice(0,4).forEach(function(it){
+            var dd = document.createElement('div');
+            dd.className = 'dd ' + it.type;
+            dots.appendChild(dd);
+          });
+          cell.appendChild(dots);
+        }
+
+        (function(d){
+          attachClickBehaviors(cell,
+            function(){ goToDay(d); },
+            function(){
+              selectedDay = d;
+              renderAgenda();
+              document.querySelectorAll('.cal-cell').forEach(function(c){ c.classList.remove('selected'); });
+              cell.classList.add('selected');
+              showDayPopup(d);
+            }
+          );
+        })(thisDate);
+
+        calGrid.appendChild(cell);
+      }
+    }
+
+    renderAgenda();
+  }
+
+  function renderAgenda(){
+    var isToday = sameDay(selectedDay, new Date());
+    agendaTitle.textContent = isToday ? 'Today · ' + selectedDay.toLocaleDateString(undefined,{month:'short', day:'numeric'}) : selectedDay.toLocaleDateString(undefined, { weekday:'long', month:'short', day:'numeric' });
+    agendaList.innerHTML = '';
+    var dayItems = itemsForDay(selectedDay);
+    if(!dayItems.length){
+      var empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.innerHTML = '<div class="glyph">—</div>Nothing scheduled this day.';
+      agendaList.appendChild(empty);
+      return;
+    }
+    dayItems.forEach(function(it){
+      agendaList.appendChild(buildItemCard(it));
+    });
+  }
+
+  document.getElementById('openDayBtn').addEventListener('click', function(){
+    goToDay(selectedDay);
+  });
+
+  function showDayPopup(date){
+    var overlay = document.getElementById('dayPopupOverlay');
+    var titleEl = document.getElementById('dayPopupTitle');
+    var listEl = document.getElementById('dayPopupList');
+    var fullDayBtn = document.getElementById('dayPopupFullDay');
+
+    titleEl.textContent = sameDay(date, new Date())
+      ? 'Today · ' + date.toLocaleDateString(undefined, { month:'short', day:'numeric' })
+      : date.toLocaleDateString(undefined, { weekday:'long', month:'short', day:'numeric' });
+
+    listEl.innerHTML = '';
+    var dayItems = itemsForDay(date);
+    if(!dayItems.length){
+      var empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.innerHTML = '<div class="glyph">—</div>Nothing scheduled this day.';
+      listEl.appendChild(empty);
+    } else {
+      dayItems.forEach(function(it){ listEl.appendChild(buildItemCard(it)); });
+    }
+
+    fullDayBtn.onclick = function(){
+      overlay.style.display = 'none';
+      goToDay(date);
+    };
+
+    overlay.style.display = 'flex';
+  }
+  document.getElementById('dayPopupClose').addEventListener('click', function(){
+    document.getElementById('dayPopupOverlay').style.display = 'none';
+  });
+  document.getElementById('dayPopupOverlay').addEventListener('click', function(e){
+    if(e.target.id === 'dayPopupOverlay') e.currentTarget.style.display = 'none';
+  });
+
+  /* ---- day / week time-grid panels ---- */
+  function renderTimeGrid(mode, days){
+    var headerEl = document.getElementById(mode + 'Header');
+    var alldayEl = document.getElementById(mode + 'AllDay');
+    var gutterEl = document.getElementById(mode + 'Gutter');
+    var colsEl = document.getElementById(mode + 'Cols');
+    var bodyEl = document.getElementById(mode + 'Body');
+    var today = new Date();
+
+    var cols = 'repeat(' + days.length + ', 1fr)';
+    headerEl.style.gridTemplateColumns = cols;
+    alldayEl.style.gridTemplateColumns = cols;
+    colsEl.style.gridTemplateColumns = cols;
+
+    // header row: weekday + date number, click jumps to day view
+    headerEl.innerHTML = '';
+    days.forEach(function(d){
+      var cell = document.createElement('div');
+      cell.className = 'tg-cell' + (sameDay(d, today) ? ' today' : '');
+      cell.innerHTML = '<div>' + DOW[d.getDay()] + '</div><div class="dnum">' + d.getDate() + '</div>';
+      cell.addEventListener('click', function(){ goToDay(d); });
+      headerEl.appendChild(cell);
+    });
+
+    // all-day strip: items without a specific time
+    alldayEl.innerHTML = '';
+    days.forEach(function(d){
+      var cell = document.createElement('div');
+      cell.className = 'allday-cell';
+      itemsForDay(d).filter(function(it){ return !it.hasTime; }).forEach(function(it){
+        var chip = document.createElement('div');
+        chip.className = 'allday-chip ' + it.type + (it.completed ? ' completed' : '');
+        chip.textContent = it.title;
+        chip.title = it.title;
+        chip.addEventListener('click', function(){ toggleCompleted(it); save(); renderAll(); });
+        cell.appendChild(chip);
+      });
+      alldayEl.appendChild(cell);
+    });
+
+    // hour gutter (built once per render, cheap enough)
+    gutterEl.innerHTML = '';
+    for(var h=0; h<24; h++){
+      var hl = document.createElement('div');
+      hl.className = 'hr-label';
+      hl.textContent = hourLabel(h);
+      gutterEl.appendChild(hl);
+    }
+
+    // day columns with timed items + current-time indicator
+    colsEl.innerHTML = '';
+    colsEl.style.height = (24 * ROW_H) + 'px';
+    days.forEach(function(d){
+      var col = document.createElement('div');
+      col.className = 'tg-col';
+      col.style.height = (24 * ROW_H) + 'px';
+      for(var h2=0; h2<24; h2++){
+        var line = document.createElement('div');
+        line.className = 'tg-hourline';
+        col.appendChild(line);
+      }
+      itemsForDay(d).filter(function(it){ return it.hasTime; }).forEach(function(it){
+        var dt = new Date(it.date);
+        var top = (dt.getHours() + dt.getMinutes()/60) * ROW_H;
+        var block = document.createElement('div');
+        block.className = 'tg-event-block ' + it.type + (it.completed ? ' completed' : '');
+        block.style.top = top + 'px';
+        block.style.height = (ROW_H - 4) + 'px';
+        block.textContent = dt.toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' }) + ' · ' + it.title;
+        block.title = it.title;
+        block.addEventListener('click', function(){ toggleCompleted(it); save(); renderAll(); });
+        col.appendChild(block);
+      });
+      if(sameDay(d, today)){
+        var nowLine = document.createElement('div');
+        nowLine.className = 'tg-now-line';
+        nowLine.style.top = ((today.getHours() + today.getMinutes()/60) * ROW_H) + 'px';
+        col.appendChild(nowLine);
+      }
+      colsEl.appendChild(col);
+    });
+
+    var scrollHour = Math.max(0, new Date().getHours() - 2);
+    bodyEl.scrollTop = scrollHour * ROW_H;
+  }
+
+  /* ---- nav + view-switch controls ---- */
+  document.getElementById('calPrev').addEventListener('click', function(){
+    if(calViewMode === 'month'){ currentDate.setDate(1); currentDate.setMonth(currentDate.getMonth()-1); }
+    else if(calViewMode === 'week'){ currentDate.setDate(currentDate.getDate()-7); }
+    else { currentDate.setDate(currentDate.getDate()-1); }
+    renderCalendar();
+  });
+  document.getElementById('calNext').addEventListener('click', function(){
+    if(calViewMode === 'month'){ currentDate.setDate(1); currentDate.setMonth(currentDate.getMonth()+1); }
+    else if(calViewMode === 'week'){ currentDate.setDate(currentDate.getDate()+7); }
+    else { currentDate.setDate(currentDate.getDate()+1); }
+    renderCalendar();
+  });
+  document.getElementById('calToday').addEventListener('click', function(){
+    currentDate = new Date();
+    selectedDay = new Date();
+    renderCalendar();
+  });
+  document.querySelectorAll('.cal-view-switch button').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      calViewMode = btn.getAttribute('data-calview');
+      document.querySelectorAll('.cal-view-switch button').forEach(function(b){ b.classList.remove('active'); });
+      btn.classList.add('active');
+      renderCalendar();
+    });
+  });
+
+  /* ---------------- tasks view ---------------- */
+  var taskList = document.getElementById('taskList');
+  var activeFilter = 'all';
+  document.querySelectorAll('.filters button').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      activeFilter = btn.getAttribute('data-filter');
+      document.querySelectorAll('.filters button').forEach(function(b){ b.classList.remove('active'); });
+      btn.classList.add('active');
+      renderTasks();
+      bellDot.classList.remove('show');
+    });
+  });
+  document.getElementById('taskSearch').addEventListener('input', function(){ renderTasks(); });
+
+  function renderTasks(){
+    var list = items.filter(function(it){ return !isArchived(it); }).sort(function(a,b){
+      if(!a.date && !b.date) return new Date(b.createdAt) - new Date(a.createdAt);
+      if(!a.date) return 1;
+      if(!b.date) return -1;
+      return new Date(a.date) - new Date(b.date);
+    });
+
+    var filtered = list.filter(function(it){
+      switch(activeFilter){
+        case 'upcoming': return !it.completed && it.date && new Date(it.date) >= new Date();
+        case 'overdue': return isOverdue(it);
+        case 'tasks': return it.type === 'task';
+        case 'events': return it.type === 'event';
+        case 'done': return it.completed;
+        default: return true;
+      }
+    });
+
+    var query = (document.getElementById('taskSearch').value || '').trim().toLowerCase();
+    if(query){
+      filtered = filtered.filter(function(it){
+        return it.title.toLowerCase().indexOf(query) !== -1;
+      });
+    }
+
+    taskList.innerHTML = '';
+    if(!filtered.length){
+      var empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.innerHTML = query
+        ? '<div class="glyph">—</div>No matches for "' + query + '".'
+        : '<div class="glyph">—</div>Nothing here yet.';
+      taskList.appendChild(empty);
+      return;
+    }
+    filtered.forEach(function(it){
+      taskList.appendChild(buildItemCard(it));
+    });
+  }
+
+  /* ---------------- projects board ---------------- */
+  function buildProjRow(it){
+    var row = document.createElement('div');
+    row.className = 'proj-row' + (it.completed ? ' completed' : '') + (isOverdue(it) ? ' overdue' : '');
+    row.setAttribute('data-item-id', it.id);
+
+    var title = document.createElement('div');
+    title.className = 'pr-title';
+    if(it.priority){
+      var priDot = document.createElement('span');
+      priDot.className = 'priority-dot priority-' + it.priority;
+      priDot.title = it.priority + ' priority';
+      title.appendChild(priDot);
+    }
+    title.appendChild(document.createTextNode(it.title));
+    row.appendChild(title);
+
+    var meta = document.createElement('div');
+    meta.className = 'pr-meta';
+    var tag = document.createElement('span');
+    tag.className = 'tag ' + it.type;
+    tag.textContent = it.type;
+    meta.appendChild(tag);
+    if(it.date){
+      var d = document.createElement('span');
+      d.className = 'pr-date';
+      d.textContent = fmtDate(new Date(it.date), it.hasTime);
+      meta.appendChild(d);
+    }
+    row.appendChild(meta);
+
+    var delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'pr-delete';
+    delBtn.title = 'Delete';
+    delBtn.textContent = '×';
+    delBtn.addEventListener('click', function(e){
+      e.stopPropagation();
+      var idx = items.indexOf(it);
+      items = items.filter(function(x){ return x.id !== it.id; });
+      save();
+      renderProjectBoard();
+      renderCalendar();
+      renderTasks();
+      renderDoneTab();
+      toastWithUndo('Deleted "' + it.title + '"', function(){
+        items.splice(idx < 0 || idx > items.length ? items.length : idx, 0, it);
+        save();
+        renderProjectBoard();
+        renderCalendar();
+        renderTasks();
+        renderDoneTab();
+      });
+    });
+    row.appendChild(delBtn);
+
+    var editPanel = buildEditPanel(it, function(){
+      renderProjectBoard();
+      renderCalendar();
+      renderTasks();
+    });
+    row.appendChild(editPanel);
+
+    attachClickBehaviors(row,
+      function(){
+        toggleCompleted(it);
+        save();
+        renderProjectBoard();
+        renderCalendar();
+        renderTasks();
+        renderDoneTab();
+      },
+      function(){ editPanel.classList.toggle('show'); }
+    );
+    return row;
+  }
+
+  var projBoardWrap = document.getElementById('projBoardWrap');
+  var boardArrowLeft = document.getElementById('boardArrowLeft');
+  var boardArrowRight = document.getElementById('boardArrowRight');
+
+  function computeColWidth(totalCols){
+    if(!projBoardWrap) return null;
+    var target = 3;
+    var gap = 12;
+    var wrapWidth = projBoardWrap.clientWidth || 0;
+    if(!wrapWidth || totalCols <= target) return null;
+    return Math.floor((wrapWidth - gap * (target - 1)) / target);
+  }
+
+  function renderProjectBoard(){
+    var boardEl = document.getElementById('projBoard');
+    if(!boardEl) return;
+    boardEl.innerHTML = '';
+
+    var cols = projects.map(function(p){
+      return { id: p.id, name: p.name, color: p.color, unassigned:false };
+    });
+    cols.push({ id: null, name: 'No project', color: null, unassigned:true });
+
+    var fixedWidth = computeColWidth(cols.length);
+
+    cols.forEach(function(col){
+      var colItems = items.filter(function(it){ return (it.projectId || null) === col.id && !isArchived(it); })
+        .sort(function(a,b){
+          if(a.completed !== b.completed) return a.completed ? 1 : -1;
+          var aKey = (typeof a.order === 'number') ? a.order : new Date(a.date || a.createdAt).getTime();
+          var bKey = (typeof b.order === 'number') ? b.order : new Date(b.date || b.createdAt).getTime();
+          return aKey - bKey;
+        });
+
+      var colEl = document.createElement('div');
+      colEl.className = 'proj-col';
+      if(fixedWidth){
+        colEl.style.flex = '0 0 ' + fixedWidth + 'px';
+        colEl.style.width = fixedWidth + 'px';
+      } else {
+        colEl.style.flex = '1 1 0';
+        colEl.style.minWidth = '170px';
+      }
+
+      var head = document.createElement('div');
+      head.className = 'proj-col-head';
+      var dot = document.createElement('span');
+      dot.className = 'proj-dot';
+      dot.style.background = col.color || 'var(--muted)';
+      var nm = document.createElement('span');
+      nm.className = 'proj-name';
+      nm.textContent = col.name;
+      var count = document.createElement('span');
+      count.className = 'proj-count';
+      count.textContent = colItems.length;
+      head.appendChild(dot);
+      head.appendChild(nm);
+      head.appendChild(count);
+      colEl.appendChild(head);
+
+      var colBody = document.createElement('div');
+      colBody.className = 'proj-col-body';
+      if(!colItems.length){
+        var empty = document.createElement('div');
+        empty.className = 'empty-state';
+        empty.innerHTML = '<div class="glyph">—</div>Nothing here.<br>Double-tap to add.';
+        colBody.appendChild(empty);
+      } else {
+        colItems.forEach(function(it){
+          colBody.appendChild(buildProjRow(it));
+        });
+        var addZone = document.createElement('div');
+        addZone.className = 'empty-state proj-add-zone';
+        addZone.innerHTML = '<div class="glyph">—</div>';
+        colBody.appendChild(addZone);
+      }
+      colBody.addEventListener('click', function(e){
+        if(e.target.closest && e.target.closest('.proj-row')) return;
+        var now = Date.now();
+        if(lastColTap.el === colBody && (now - lastColTap.time) < 400){
+          lastColTap.time = 0;
+          lastColTap.el = null;
+          openQuickAddForProject(col);
+        } else {
+          lastColTap.time = now;
+          lastColTap.el = colBody;
+        }
+      });
+      colEl.appendChild(colBody);
+      boardEl.appendChild(colEl);
+    });
+
+    updateBoardArrows();
+    initProjColSortable();
+  }
+
+  function initProjColSortable(){
+    if(typeof Sortable === 'undefined') return;
+    document.querySelectorAll('.proj-col-body').forEach(function(colBody){
+      if(colBody._sortableInstance){ colBody._sortableInstance.destroy(); }
+      colBody._sortableInstance = Sortable.create(colBody, {
+        animation: 150,
+        delay: 150,
+        delayOnTouchOnly: true,
+        touchStartThreshold: 5,
+        filter: '.proj-add-zone, .empty-state',
+        onEnd: function(){
+          var rows = colBody.querySelectorAll('.proj-row');
+          rows.forEach(function(rowEl, idx){
+            var id = rowEl.getAttribute('data-item-id');
+            var it = items.find(function(x){ return x.id === id; });
+            if(it) it.order = idx;
+          });
+          save();
+        }
+      });
+    });
+  }
+
+  var lastColTap = { time: 0, el: null };
+  function openQuickAddForProject(col){
+    switchTab('add');
+    projectSelect.value = col.id || '';
+    projectManuallySet = true;
+    autoDetectHint.textContent = '';
+    quickInput.focus();
+    toast(col.unassigned ? 'Adding a new item' : ('Adding to ' + col.name));
+  }
+
+  /* ---- board carousel arrows ---- */
+  function boardScrollStep(){
+    var col = projBoardWrap.querySelector('.proj-col');
+    var step = col ? (col.getBoundingClientRect().width + 12) : 232;
+    return step;
+  }
+  function updateBoardArrows(){
+    if(!projBoardWrap) return;
+    var overflowing = projBoardWrap.scrollWidth > projBoardWrap.clientWidth + 2;
+    if(!overflowing){
+      boardArrowLeft.disabled = true;
+      boardArrowRight.disabled = true;
+      return;
+    }
+    var maxScroll = projBoardWrap.scrollWidth - projBoardWrap.clientWidth;
+    boardArrowLeft.disabled = projBoardWrap.scrollLeft <= 2;
+    boardArrowRight.disabled = projBoardWrap.scrollLeft >= maxScroll - 2;
+  }
+  boardArrowLeft.addEventListener('click', function(){
+    projBoardWrap.scrollLeft -= boardScrollStep();
+    setTimeout(updateBoardArrows, 300);
+  });
+  boardArrowRight.addEventListener('click', function(){
+    projBoardWrap.scrollLeft += boardScrollStep();
+    setTimeout(updateBoardArrows, 300);
+  });
+  projBoardWrap.addEventListener('scroll', updateBoardArrows);
+  var boardResizeTimer = null;
+  window.addEventListener('resize', function(){
+    clearTimeout(boardResizeTimer);
+    boardResizeTimer = setTimeout(renderProjectBoard, 150);
+  });
+
+  function renderAll(){
+    renderCalendar();
+    renderTasks();
+    renderProjectBoard();
+    renderNotesSections();
+    renderDoneTab();
+    renderWeekStats();
+  }
+
+  /* ---------------- this week stats ---------------- */
+  function computeStreak(){
+    var completedDates = {};
+    items.concat(notesList).forEach(function(e){
+      if(!e.completedAt) return;
+      var d = new Date(e.completedAt); d.setHours(0,0,0,0);
+      completedDates[d.getTime()] = true;
+    });
+    var cursor = startOfToday();
+    if(!completedDates[cursor.getTime()]){
+      cursor = new Date(cursor.getTime() - 86400000);
+    }
+    var streak = 0;
+    while(completedDates[cursor.getTime()]){
+      streak++;
+      cursor = new Date(cursor.getTime() - 86400000);
+    }
+    return streak;
+  }
+
+  function renderWeekStats(){
+    var grid = document.getElementById('weekStatsGrid');
+    var listWrap = document.getElementById('weekStatsList');
+    var rangeEl = document.getElementById('weekRange');
+    var chartEl = document.getElementById('weekChart');
+    var progressFill = document.getElementById('weekProgressFill');
+    var progressLabel = document.getElementById('weekProgressLabel');
+    var streakBadge = document.getElementById('weekStreakBadge');
+    if(!grid) return;
+
+    var days = getWeekDays(new Date());
+    var weekStart = new Date(days[0]);
+    var weekEnd = new Date(days[6]);
+    weekEnd.setHours(23,59,59,999);
+
+    rangeEl.textContent = days[0].toLocaleDateString(undefined, { month:'short', day:'numeric' })
+      + ' – ' + days[6].toLocaleDateString(undefined, { month:'short', day:'numeric' });
+
+    var dueThisWeek = items.filter(function(it){
+      if(!it.date) return false;
+      var d = new Date(it.date);
+      return d >= weekStart && d <= weekEnd;
+    });
+    var completedThisWeek = items.filter(function(it){
+      if(!it.completedAt) return false;
+      var d = new Date(it.completedAt);
+      return d >= weekStart && d <= weekEnd;
+    });
+    var remaining = dueThisWeek.filter(function(it){ return !it.completed; });
+    var overdueCount = dueThisWeek.filter(function(it){ return !it.completed && isOverdue(it); }).length;
+    var eventsCount = dueThisWeek.filter(function(it){ return it.type === 'event'; }).length;
+
+    var projCounts = {};
+    dueThisWeek.forEach(function(it){
+      if(it.projectId){ projCounts[it.projectId] = (projCounts[it.projectId] || 0) + 1; }
+    });
+    var topProjId = null, topCount = 0;
+    Object.keys(projCounts).forEach(function(pid){
+      if(projCounts[pid] > topCount){ topCount = projCounts[pid]; topProjId = pid; }
+    });
+    var topProj = topProjId ? projById(topProjId) : null;
+
+    // progress bar: share of this week's due tasks/events that are done
+    var pct = dueThisWeek.length ? Math.round((completedThisWeek.length / dueThisWeek.length) * 100) : 0;
+    progressFill.style.width = Math.max(pct, dueThisWeek.length ? 3 : 0) + '%';
+    progressLabel.textContent = dueThisWeek.length
+      ? completedThisWeek.length + ' of ' + dueThisWeek.length + ' due this week done (' + pct + '%)'
+      : 'Nothing due this week yet';
+
+    var streak = computeStreak();
+    streakBadge.textContent = streak > 0 ? streak + '-day streak' : 'No streak yet';
+
+    grid.innerHTML = '';
+    var stats = [
+      { label: 'Completed', value: completedThisWeek.length, cls: 'stat-completed' },
+      { label: 'Remaining', value: remaining.length, cls: 'stat-remaining' },
+      { label: 'Overdue', value: overdueCount, cls: 'stat-overdue' },
+      { label: 'Events', value: eventsCount, cls: 'stat-events' },
+      { label: 'Top project', value: topProj ? topProj.name : '—', wide: true }
+    ];
+    stats.forEach(function(s){
+      var card = document.createElement('div');
+      card.className = 'week-stat-card' + (s.wide ? ' wide' : '') + (s.cls ? ' ' + s.cls : '');
+      var val = document.createElement('div');
+      val.className = 'week-stat-value';
+      val.textContent = s.value;
+      var lab = document.createElement('div');
+      lab.className = 'week-stat-label';
+      lab.textContent = s.label;
+      card.appendChild(val);
+      card.appendChild(lab);
+      grid.appendChild(card);
+    });
+
+    // day-by-day completed chart
+    var dayCounts = [0,0,0,0,0,0,0];
+    items.concat(notesList).forEach(function(e){
+      if(!e.completedAt) return;
+      var d = new Date(e.completedAt);
+      if(d >= weekStart && d <= weekEnd){
+        var dayIdx = Math.floor((d - weekStart) / 86400000);
+        if(dayIdx >= 0 && dayIdx < 7) dayCounts[dayIdx]++;
+      }
+    });
+    var maxCount = Math.max.apply(null, dayCounts.concat([1]));
+    chartEl.innerHTML = '';
+    var today = new Date();
+    days.forEach(function(d, i){
+      var col = document.createElement('div');
+      col.className = 'week-chart-col' + (sameDay(d, today) ? ' today' : '');
+      var countEl = document.createElement('div');
+      countEl.className = 'week-chart-count';
+      countEl.textContent = dayCounts[i] || '';
+      var bar = document.createElement('div');
+      bar.className = 'week-chart-bar';
+      bar.style.height = (dayCounts[i] ? Math.max((dayCounts[i] / maxCount) * 90, 6) : 3) + 'px';
+      var label = document.createElement('div');
+      label.className = 'week-chart-day-label';
+      label.textContent = DOW[i];
+      col.appendChild(countEl);
+      col.appendChild(bar);
+      col.appendChild(label);
+      chartEl.appendChild(col);
+    });
+
+    listWrap.innerHTML = '';
+    var sorted = dueThisWeek.filter(function(it){ return !isArchived(it); }).sort(function(a,b){
+      return new Date(a.date) - new Date(b.date);
+    });
+    if(!sorted.length){
+      var empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.innerHTML = '<div class="glyph">—</div>Nothing scheduled this week.';
+      listWrap.appendChild(empty);
+    } else {
+      sorted.forEach(function(it){ listWrap.appendChild(buildItemCard(it)); });
+    }
+  }
+
+  /* ---------------- done / archive tab ---------------- */
+  function doneGroupLabel(date){
+    var d = new Date(date); d.setHours(0,0,0,0);
+    var today = startOfToday();
+    var diffDays = Math.round((today - d) / 86400000);
+    if(diffDays === 0) return 'Today';
+    if(diffDays === 1) return 'Yesterday';
+    if(diffDays < 7) return d.toLocaleDateString(undefined, { weekday:'long' });
+    return d.toLocaleDateString(undefined, { month:'short', day:'numeric', year: d.getFullYear() !== today.getFullYear() ? 'numeric' : undefined });
+  }
+
+  function buildArchivedRow(entry){
+    var row = document.createElement('div');
+    row.className = 'done-row';
+
+    var main = document.createElement('div');
+    main.className = 'done-row-main';
+
+    var textEl = document.createElement('div');
+    textEl.className = 'done-row-text';
+    textEl.textContent = entry.kind === 'item' ? entry.data.title : entry.data.text;
+    main.appendChild(textEl);
+
+    var meta = document.createElement('div');
+    meta.className = 'done-row-meta';
+
+    var kindTag = document.createElement('span');
+    kindTag.className = 'tag ' + (entry.kind === 'item' ? entry.data.type : 'note');
+    kindTag.textContent = entry.kind === 'item' ? entry.data.type : 'note';
+    meta.appendChild(kindTag);
+
+    if(entry.kind === 'item' && entry.data.projectId){
+      var proj = projById(entry.data.projectId);
+      if(proj){
+        var ptag = document.createElement('span');
+        ptag.className = 'tag project';
+        var pdot = document.createElement('span');
+        pdot.className = 'proj-dot';
+        pdot.style.background = proj.color;
+        ptag.appendChild(pdot);
+        ptag.appendChild(document.createTextNode(proj.name));
+        meta.appendChild(ptag);
+      }
+    }
+
+    var timeEl = document.createElement('span');
+    timeEl.className = 'done-row-time';
+    timeEl.textContent = new Date(entry.completedAt).toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' });
+    meta.appendChild(timeEl);
+
+    main.appendChild(meta);
+    row.appendChild(main);
+
+    var actions = document.createElement('div');
+    actions.className = 'done-row-actions';
+
+    var restoreBtn = document.createElement('button');
+    restoreBtn.type = 'button';
+    restoreBtn.className = 'icon-btn';
+    restoreBtn.title = 'Restore';
+    restoreBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>';
+    restoreBtn.addEventListener('click', function(){
+      entry.data.completed = false;
+      entry.data.completedAt = null;
+      entry.data.wasRestored = true;
+      if(entry.kind === 'item'){ save(); renderAll(); }
+      else { saveNotesData(); renderNotesSections(); renderDoneTab(); }
+      toast('Restored — next time it\'s crossed off it\'ll go straight to Done');
+    });
+
+    var delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'icon-btn';
+    delBtn.title = 'Delete forever';
+    delBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
+    delBtn.addEventListener('click', function(){
+      var idx;
+      if(entry.kind === 'item'){
+        idx = items.indexOf(entry.data);
+        items = items.filter(function(x){ return x.id !== entry.data.id; });
+        save(); renderAll();
+      } else {
+        idx = notesList.indexOf(entry.data);
+        notesList = notesList.filter(function(x){ return x.id !== entry.data.id; });
+        saveNotesData(); renderNotesSections();
+      }
+      renderDoneTab();
+      toastWithUndo('Deleted', function(){
+        if(entry.kind === 'item'){
+          items.splice(idx < 0 || idx > items.length ? items.length : idx, 0, entry.data);
+          save(); renderAll();
+        } else {
+          notesList.splice(idx < 0 || idx > notesList.length ? notesList.length : idx, 0, entry.data);
+          saveNotesData(); renderNotesSections();
+        }
+        renderDoneTab();
+      });
+    });
+
+    actions.appendChild(restoreBtn);
+    actions.appendChild(delBtn);
+    row.appendChild(actions);
+    return row;
+  }
+
+  function clearAllArchived(){
+    var archivedItems = items.filter(isArchived);
+    var archivedNotes = notesList.filter(isArchived);
+    var count = archivedItems.length + archivedNotes.length;
+    if(!count){ toast('Nothing to clear'); return; }
+    showModal({
+      title: 'Clear all done items',
+      message: 'Permanently delete all ' + count + ' archived tasks, events, and notes? This can\'t be undone.',
+      confirmText: 'Clear all'
+    }).then(function(ok){
+      if(!ok) return;
+      items = items.filter(function(it){ return !isArchived(it); });
+      notesList = notesList.filter(function(n){ return !isArchived(n); });
+      save(); saveNotesData();
+      renderAll(); renderNotesSections(); renderDoneTab();
+      toast('Cleared ' + count + ' item' + (count === 1 ? '' : 's'));
+    });
+  }
+
+  function renderDoneTab(){
+    var wrap = document.getElementById('doneList');
+    if(!wrap) return;
+    wrap.innerHTML = '';
+
+    var archivedItems = items.filter(isArchived).map(function(it){ return { kind:'item', data:it, completedAt:it.completedAt }; });
+    var archivedNotes = notesList.filter(isArchived).map(function(n){ return { kind:'note', data:n, completedAt:n.completedAt }; });
+    var all = archivedItems.concat(archivedNotes).sort(function(a,b){ return new Date(b.completedAt) - new Date(a.completedAt); });
+
+    var clearBtn = document.getElementById('doneClearBtn');
+    if(clearBtn) clearBtn.style.display = all.length ? 'inline-flex' : 'none';
+
+    if(!all.length){
+      var empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.innerHTML = '<div class="glyph">—</div>Nothing archived yet.<br>Completed tasks and notes move here at the end of the day.';
+      wrap.appendChild(empty);
+      return;
+    }
+
+    var currentGroupKey = null;
+    var groupList = null;
+    all.forEach(function(entry){
+      var groupKey = doneGroupLabel(entry.completedAt);
+      if(groupKey !== currentGroupKey){
+        currentGroupKey = groupKey;
+        var groupHead = document.createElement('div');
+        groupHead.className = 'done-group-label';
+        groupHead.textContent = groupKey;
+        wrap.appendChild(groupHead);
+        groupList = document.createElement('div');
+        groupList.className = 'done-group-list';
+        wrap.appendChild(groupList);
+      }
+      groupList.appendChild(buildArchivedRow(entry));
+    });
+  }
+
+  /* ---------------- init: load synced data, then render ---------------- */
+  function updateHeadSub(){
+    var todayCount = itemsForDay(new Date()).filter(function(it){ return !it.completed; }).length;
+    document.getElementById('headSub').textContent = todayCount ? todayCount + ' due today' : 'planning desk';
+  }
+
+  var lastCheckedDate = new Date().toDateString();
+  function checkDayRollover(){
+    var nowDate = new Date().toDateString();
+    if(nowDate !== lastCheckedDate){
+      lastCheckedDate = nowDate;
+      renderAll();
+    }
+  }
+
+  function renderInitial(){
+    renderProjectChips();
+    renderProjectSelect();
+    renderNotesSections();
+    updatePreview();
+    renderCalendar();
+    renderTasks();
+    renderProjectBoard();
+    renderDoneTab();
+    renderWeekStats();
+    updateHeadSub();
+    setInterval(function(){ updateHeadSub(); checkDayRollover(); }, 60000);
+    checkReminders();
+  }
+
+  async function loadSyncedData(){
+    if(!supabaseClient){
+      return 'Supabase not configured — edit SUPABASE_URL / SUPABASE_ANON_KEY at the top of the script';
+    }
+    try {
+      var res = await supabaseClient
+        .from('planner_state')
+        .select('items, projects, notes')
+        .eq('id', 'demo')
+        .single();
+      if(res.error) throw res.error;
+      items = Array.isArray(res.data.items) ? res.data.items : [];
+      projects = Array.isArray(res.data.projects) ? res.data.projects : [];
+      notesList = Array.isArray(res.data.notes) ? res.data.notes : [];
+      return null;
+    } catch(e){
+      items = []; projects = []; notesList = [];
+      return (e && e.message) ? e.message : String(e);
+    }
+  }
+
+  var loadingOverlay = document.getElementById('loadingOverlay');
+  loadSyncedData().then(function(err){
+    if(loadingOverlay) loadingOverlay.remove();
+    renderInitial();
+    if(err) toast('Sync error — ' + err);
+  });
+
+})();
+</script>
+</body>
+</html>
